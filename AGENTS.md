@@ -1,6 +1,6 @@
 # StarRailRunner 仓库开发铁律（AGENTS.md）
 
-- **唯一权威规范（单点维护铁律）**：`MingShengZouZu/StarRailCore/docs/CONTRACT.md`（本地兄弟路径 `../StarRailCore/docs/CONTRACT.md`，当前对齐 `v2.5`）。凡涉及跨模块目录/文件格式、端口、`module.json`/`registry.json`、内嵌协议、视觉 Token、README 主页或发版流程，**必须先按需查阅该文档**；**严禁在本仓库保留本地 `CONTRACT.md` 副本**，亦严禁单边分叉修改契约。
+- **唯一权威规范（单点维护铁律）**：`MingShengZouZu/StarRailCore/docs/CONTRACT.md`（本地兄弟路径 `../StarRailCore/docs/CONTRACT.md`，当前对齐 `v2.5.1`）。凡涉及跨模块目录/文件格式、端口、`module.json`/`registry.json`、内嵌协议、视觉 Token、README 主页或发版流程，**必须先按需查阅该文档**；**严禁在本仓库保留本地 `CONTRACT.md` 副本**，亦严禁单边分叉修改契约。
 - **命名与端口红线**：全生态统一无连字符 PascalCase，端口固定为：
   - `StarRailCore`（纯数据底库，无端口）
   - `StarRailToolbox`（`:8730`）

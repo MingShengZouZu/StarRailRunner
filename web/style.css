@@ -716,3 +716,112 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) {
   .progress-fill.indeterminate { animation: none; width: 100% !important; }
 }
+
+/* §8.6 通用资源状态胶囊条（32px 轻胶囊 + 悬浮/点击详情浮层）与极简双卡片更新面板 */
+.stamina-pill {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: var(--sr-surface, rgba(20, 27, 46, 0.78));
+  border: 1px solid var(--sr-line, rgba(228, 195, 120, 0.28));
+  color: var(--sr-gold, #e4c378);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.stamina-pill:hover {
+  border-color: rgba(228, 195, 120, 0.62);
+  background: rgba(228, 195, 120, 0.12);
+}
+.stamina-popover {
+  position: fixed;
+  z-index: 90;
+  min-width: 248px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(11, 16, 30, 0.96);
+  border: 1px solid var(--sr-line, rgba(228, 195, 120, 0.3));
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.52);
+  backdrop-filter: blur(14px);
+}
+.sp-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sr-gold, #e4c378);
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid rgba(143, 155, 178, 0.16);
+}
+.sp-time {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--sr-muted, #8f9bb2);
+}
+.sp-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+}
+.sp-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--sr-txt-2, #b8c3d9);
+}
+.sp-row strong {
+  color: var(--sr-txt, #edf2ff);
+  font-weight: 600;
+}
+.sp-row.sp-accent {
+  padding-top: 6px;
+  border-top: 1px dashed rgba(143, 155, 178, 0.18);
+}
+.sp-row.sp-accent strong {
+  color: var(--sr-gold, #e4c378);
+}
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.update-modal-card {
+  max-width: 780px;
+  width: min(94vw, 780px);
+}
+.update-dual-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+  margin-top: 12px;
+}
+.update-subcard {
+  padding: 14px;
+  border-radius: 12px;
+  background: rgba(12, 17, 32, 0.72);
+  border: 1px solid var(--sr-line, rgba(228, 195, 120, 0.22));
+  display: flex;
+  flex-direction: column;
+}
+.update-subhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.update-subhead h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--sr-txt, #edf2ff);
+}

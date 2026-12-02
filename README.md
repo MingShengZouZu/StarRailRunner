@@ -22,7 +22,7 @@
 
 ![StarRailRunner 主界面：星穹黑金无边框桌面端](docs/screenshots/main.png)
 
-> 遵循 **StarRailHub Design System v1（星穹黑金智库）** 与 [CONTRACT.md v2.5](https://github.com/MingShengZouZu/StarRailCore/blob/main/docs/CONTRACT.md)，采用深空黑金暗色无边框桌面端与等宽数字排版，支持独立运行与 `StarRailToolbox` 多标签页无感内嵌。
+> 遵循 **StarRailHub Design System v1（星穹黑金智库）** 与 [CONTRACT.md v2.5.1](https://github.com/MingShengZouZu/StarRailCore/blob/main/docs/CONTRACT.md)，采用深空黑金暗色无边框桌面端与等宽数字排版，支持独立运行与 `StarRailToolbox` 多标签页无感内嵌。
 
 ---
 
@@ -120,4 +120,4 @@ python scripts/build.py
 
 - 本项目所展示的游戏名称、角色、光锥、材料及图标版权均归 **米哈游（HoYoverse）** 所有，本项目仅作为非商业开源工具与自动化前端调度器使用。
 - 自动化执行能力基于第三方开源项目 [March7thAssistant（三月七小助手）](https://github.com/moesnow/March7thAssistant)，请遵守相关使用条款。
-- 本项目代码基于 [MIT License](LICENSE) 开源，生态架构遵循 [StarRailCore CONTRACT.md v2.5](https://github.com/MingShengZouZu/StarRailCore/blob/main/docs/CONTRACT.md)。
+- 本项目代码基于 [MIT License](LICENSE) 开源，生态架构遵循 [StarRailCore CONTRACT.md v2.5.1](https://github.com/MingShengZouZu/StarRailCore/blob/main/docs/CONTRACT.md)。

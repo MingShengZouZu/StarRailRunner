@@ -29,7 +29,7 @@
         <span class="dot dot-gold"></span>
         <span id="topUpdateText">有新版本</span>
       </button>
-      <span class="pill stamina-pill" id="topStaminaPill" hidden title="来自共享 user/inventory.json"></span>
+      <button type="button" class="pill stamina-pill" id="topStaminaPill" hidden title="悬浮或点击查看后备开拓力、燃料与约可刷本数"></button>
       <span class="pill status-pill" id="topStatusPill" title="三月七小助手状态">
         <span class="dot" id="topStatusDot"></span>
         <span id="topStatusText">正在检测…</span>
@@ -51,7 +51,7 @@
           <span class="dot" id="embStatusDot"></span>
           <span id="embStatusText">正在检测…</span>
         </span>
-        <span class="pill stamina-pill" id="embStaminaPill" hidden></span>
+        <button type="button" class="pill stamina-pill" id="embStaminaPill" hidden title="悬浮或点击查看后备开拓力、燃料与约可刷本数"></button>
       </div>
       <div class="embedded-right">
         <button type="button" class="pill update-pill" id="embUpdatePill" hidden title="发现新版本">
@@ -278,7 +278,10 @@
     <div class="modal-card">
       <div class="card-head">
         <h2>环境与小助手设置</h2>
-        <button type="button" class="btn-secondary btn-compact" id="btnCloseSettings">关闭</button>
+        <div class="head-actions">
+          <button type="button" class="btn-secondary btn-compact" id="btnOpenUpdateFromSettings">版本与底库更新</button>
+          <button type="button" class="btn-secondary btn-compact" id="btnCloseSettings">关闭</button>
+        </div>
       </div>
 
       <div class="modal-section">
@@ -307,39 +310,94 @@
     </div>
   </div>
 
-  <!-- §5.4 轻量本体更新确认与可视化进度浮层（仅独立窗口态使用） -->
-  <div class="modal-backdrop" id="updateModal" hidden role="dialog" aria-modal="true" aria-label="发现新版本">
-    <div class="modal-card">
+  <!-- §8.6 精简开拓力胶囊详情浮层（展示后备/燃料/折合可刷本数，不展示星琼） -->
+  <div class="stamina-popover" id="staminaPopover" hidden role="tooltip">
+    <div class="sp-head">
+      <span>✦ 开拓力与燃料概览</span>
+      <span class="sp-time num" id="spUpdatedAt">—</span>
+    </div>
+    <div class="sp-grid num">
+      <div class="sp-row"><span>当前开拓力</span><strong id="spPower">0 / 300</strong></div>
+      <div class="sp-row"><span>后备开拓力</span><strong id="spReserved">0</strong></div>
+      <div class="sp-row"><span>燃料</span><strong id="spFuel">0 瓶</strong></div>
+      <div class="sp-row sp-accent"><span>折合总开拓力</span><strong id="spTotal">0</strong></div>
+      <div class="sp-row sp-accent"><span>约可刷本数</span><strong id="spRuns">0 次（40/次）</strong></div>
+    </div>
+  </div>
+
+  <!-- §8.6 独立模块极简双卡片更新面板（① 软件本体版本 + ② StarRailCore 底库版本） -->
+  <div class="modal-backdrop" id="updateModal" hidden role="dialog" aria-modal="true" aria-label="版本与底库更新">
+    <div class="modal-card update-modal-card">
       <div class="card-head">
-        <h2>发现新版本</h2>
+        <h2>版本与底库更新</h2>
         <button type="button" class="btn-secondary btn-compact" id="btnCloseUpdate">关闭</button>
       </div>
 
-      <div class="modal-section">
-        <p class="guide-desc" id="updVerInfo"></p>
-        <p class="hint" id="updDesc"></p>
-        <div class="guide-actions" style="margin-top: 12px;">
-          <button type="button" class="btn-primary" id="btnApplyUpdate">立即增量更新并重启</button>
-          <button type="button" class="btn-secondary" id="btnCancelUpdate" hidden>取消</button>
-          <button type="button" class="btn-secondary" id="btnRetryUpdate" hidden>切换镜像重试</button>
-          <button type="button" class="btn-secondary" id="btnOpenRelease">在浏览器打开 Release 页</button>
-        </div>
+      <div class="update-dual-grid">
+        <!-- 卡片 ①：软件本体版本 -->
+        <section class="update-subcard">
+          <div class="update-subhead">
+            <h3>软件本体 · StarRailRunner</h3>
+            <span class="chip num" id="updAppVerBadge">v—</span>
+          </div>
+          <p class="guide-desc" id="updVerInfo">正在检测最新版本...</p>
+          <p class="hint" id="updDesc"></p>
+          <div class="guide-actions" style="margin-top: 10px;">
+            <button type="button" class="btn-primary" id="btnApplyUpdate" hidden>立即增量更新并重启</button>
+            <button type="button" class="btn-secondary" id="btnRecheckUpdate">检查更新</button>
+            <button type="button" class="btn-secondary" id="btnCancelUpdate" hidden>取消</button>
+            <button type="button" class="btn-secondary" id="btnRetryUpdate" hidden>切换镜像重试</button>
+            <button type="button" class="btn-secondary" id="btnOpenRelease">打开 Release 页</button>
+          </div>
 
-        <div class="sync-progress" id="updateProgressBox" hidden>
-          <div class="sync-progress-head">
-            <span class="sync-stage" id="updStageLabel">正在连接镜像源...</span>
-            <span class="sync-percent num" id="updPercent">0.0%</span>
+          <div class="sync-progress" id="updateProgressBox" hidden>
+            <div class="sync-progress-head">
+              <span class="sync-stage" id="updStageLabel">正在连接镜像源...</span>
+              <span class="sync-percent num" id="updPercent">0.0%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="updProgressFill"></div>
+            </div>
+            <div class="sync-progress-meta num">
+              <span id="updBytes">0 B / —</span>
+              <span id="updSpeed">—</span>
+              <span id="updMirror">镜像：—</span>
+            </div>
+            <p class="sync-error" id="updError" hidden></p>
           </div>
-          <div class="progress-track">
-            <div class="progress-fill" id="updProgressFill"></div>
+        </section>
+
+        <!-- 卡片 ②：StarRailCore 底库版本 -->
+        <section class="update-subcard">
+          <div class="update-subhead">
+            <h3>StarRailCore 共享底库</h3>
+            <span class="chip num" id="updCoreVerBadge">未同步</span>
           </div>
-          <div class="sync-progress-meta num">
-            <span id="updBytes">0 B / —</span>
-            <span id="updSpeed">—</span>
-            <span id="updMirror">镜像：—</span>
+          <p class="hint mono" id="updDataRootText">&lt;dataRoot&gt; 未配置</p>
+          <div class="pack-grid" id="updCorePacks" style="margin: 10px 0;"></div>
+          <div class="guide-actions">
+            <button type="button" class="btn-primary" id="btnUpdSyncCore">同步所需底库</button>
+            <button type="button" class="btn-secondary" id="btnUpdCancelCore" hidden>取消</button>
+            <button type="button" class="btn-secondary" id="btnUpdRetryCore" hidden>切换镜像重试</button>
+            <button type="button" class="btn-secondary" id="btnUpdSwitchRoot">切换 &lt;dataRoot&gt;</button>
           </div>
-          <p class="sync-error" id="updError" hidden></p>
-        </div>
+
+          <div class="sync-progress" id="updCoreProgressBox" hidden>
+            <div class="sync-progress-head">
+              <span class="sync-stage" id="updCoreStageLabel">正在连接镜像源...</span>
+              <span class="sync-percent num" id="updCorePercent">0.0%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="updCoreProgressFill"></div>
+            </div>
+            <div class="sync-progress-meta num">
+              <span id="updCoreBytes">0 B / —</span>
+              <span id="updCoreSpeed">—</span>
+              <span id="updCoreMirror">镜像：—</span>
+            </div>
+            <p class="sync-error" id="updCoreError" hidden></p>
+          </div>
+        </section>
       </div>
     </div>
   </div>

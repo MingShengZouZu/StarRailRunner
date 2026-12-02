@@ -103,19 +103,93 @@
     updateSummary();
   }
 
+  let lastStaminaInfo = null;
+  let staminaPinned = false;
+
+  function formatScanTime(raw) {
+    if (!raw) return '未记录扫描时间';
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return String(raw);
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
   function renderStamina(inv) {
     const s = inv && inv.stamina;
-    const hasVal = s && (Number(s.power) > 0 || Number(s.reservedPower) > 0 || Number(s.fuel) > 0);
+    const power = Number(s && s.power) || 0;
+    const powerMax = Number(s && s.powerMax) || 300;
+    const reserved = Number(s && s.reservedPower) || 0;
+    const fuel = Number(s && s.fuel) || 0;
+    const hasVal = Boolean(s && (power > 0 || reserved > 0 || fuel > 0));
+    lastStaminaInfo = hasVal
+      ? {
+          power,
+          powerMax,
+          reserved,
+          fuel,
+          total: power + reserved + fuel * 60,
+          updatedAt: (s && s.updatedAt) || (inv && inv.updatedAt) || '',
+        }
+      : null;
+
     for (const id of ['#topStaminaPill', '#embStaminaPill']) {
       const el = $(id);
       if (!el) continue;
       if (!hasVal) { el.hidden = true; continue; }
-      const pMax = s.powerMax || 300;
-      const res = s.reservedPower ? ` · 后备 ${s.reservedPower}` : '';
-      el.textContent = `开拓力 ${s.power}/${pMax}${res}`;
+      // §8.6 StarRailRunner 执行端：仅常驻精简开拓力胶囊，不展示星琼
+      el.innerHTML = `<span aria-hidden="true">✦</span><span>${power}/${powerMax}</span>`;
       el.hidden = false;
     }
+
+    if (lastStaminaInfo) {
+      $('#spPower').textContent = `${lastStaminaInfo.power} / ${lastStaminaInfo.powerMax}`;
+      $('#spReserved').textContent = `${lastStaminaInfo.reserved}`;
+      $('#spFuel').textContent = `${lastStaminaInfo.fuel} 瓶（+${lastStaminaInfo.fuel * 60}）`;
+      $('#spTotal').textContent = `${lastStaminaInfo.total.toLocaleString('en-US')}`;
+      $('#spRuns').textContent = `≈ ${Math.floor(lastStaminaInfo.total / 40)} 次（40/次）`;
+      $('#spUpdatedAt').textContent = formatScanTime(lastStaminaInfo.updatedAt);
+    }
   }
+
+  function showStaminaPopover(anchor) {
+    if (!lastStaminaInfo || !anchor) return;
+    const pop = $('#staminaPopover');
+    const rect = anchor.getBoundingClientRect();
+    pop.hidden = false;
+    const pw = pop.offsetWidth || 260;
+    const left = Math.max(10, Math.min(window.innerWidth - pw - 10, rect.right - pw));
+    pop.style.top = `${Math.round(rect.bottom + 8)}px`;
+    pop.style.left = `${Math.round(left)}px`;
+  }
+
+  function hideStaminaPopover(force = false) {
+    if (!force && staminaPinned) return;
+    staminaPinned = false;
+    $('#staminaPopover').hidden = true;
+  }
+
+  for (const id of ['#topStaminaPill', '#embStaminaPill']) {
+    const el = $(id);
+    if (!el) continue;
+    el.addEventListener('mouseenter', () => showStaminaPopover(el));
+    el.addEventListener('mouseleave', () => hideStaminaPopover(false));
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const pop = $('#staminaPopover');
+      if (!pop.hidden && staminaPinned) {
+        hideStaminaPopover(true);
+      } else {
+        staminaPinned = true;
+        showStaminaPopover(el);
+      }
+    });
+  }
+  document.addEventListener('click', (e) => {
+    const pop = $('#staminaPopover');
+    if (pop && !pop.hidden && !pop.contains(e.target)) {
+      hideStaminaPopover(true);
+    }
+  });
 
   function renderSettings(settings) {
     if (!settings || settings.error) return;
@@ -624,6 +698,7 @@
 
   let latestUpdateInfo = null;
   let updatePollTimer = null;
+  let updCorePollTimer = null;
 
   function renderUpdateProgress(p) {
     const box = $('#updateProgressBox');
@@ -655,6 +730,36 @@
     }
   }
 
+  function renderUpdCoreProgress(p) {
+    const box = $('#updCoreProgressBox');
+    const fill = $('#updCoreProgressFill');
+    const errEl = $('#updCoreError');
+    box.hidden = false;
+    $('#updCoreStageLabel').textContent = p.stageLabel || p.stage || '准备同步...';
+    const pct = Number(p.percent) || 0;
+    const unknownTotal = (p.stage === 'connecting' || p.stage === 'verifying' || p.stage === 'extracting' || (p.stage === 'downloading' && !(p.totalBytes > 0)));
+    fill.classList.toggle('indeterminate', unknownTotal && !p.done);
+    fill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+    $('#updCorePercent').textContent = unknownTotal && !p.done ? '…' : `${pct.toFixed(1)}%`;
+    $('#updCoreBytes').textContent = p.totalBytes > 0
+      ? `${fmtBytes(p.downloadedBytes)} / ${fmtBytes(p.totalBytes)}`
+      : (p.downloadedBytes > 0 ? `${fmtBytes(p.downloadedBytes)} / 未知` : '—');
+    $('#updCoreSpeed').textContent = p.speedBps > 0 ? `${fmtBytes(p.speedBps)}/s` : '—';
+    $('#updCoreMirror').textContent = `镜像：${p.mirror || '自动测速'}`;
+
+    const running = !p.done;
+    $('#btnUpdSyncCore').disabled = running;
+    $('#btnUpdCancelCore').hidden = !running;
+    $('#btnUpdRetryCore').hidden = !(p.stage === 'error');
+    if (p.error) {
+      errEl.hidden = false;
+      errEl.textContent = `同步失败：${p.error}`;
+    } else {
+      errEl.hidden = true;
+      errEl.textContent = '';
+    }
+  }
+
   async function pollUpdateProgress() {
     try {
       const p = await apiGet('/api/hub/update/progress');
@@ -667,9 +772,28 @@
         }
       }
     } catch (_err) {
-      // 重启瞬间连接断开属于正常现象
       clearInterval(updatePollTimer);
       updatePollTimer = null;
+    }
+  }
+
+  async function pollUpdCoreProgress() {
+    try {
+      const p = await apiGet('/api/hub/sync/progress');
+      renderUpdCoreProgress(p);
+      if (p.done) {
+        clearInterval(updCorePollTimer);
+        updCorePollTimer = null;
+        if (p.stage === 'done') {
+          showToast('StarRailCore 底库已同步');
+          refreshUpdatePanelCoreInfo();
+          loadOptions();
+        }
+      }
+    } catch (err) {
+      clearInterval(updCorePollTimer);
+      updCorePollTimer = null;
+      showToast(`进度查询失败：${err.message}`);
     }
   }
 
@@ -692,6 +816,17 @@
     }
   }
 
+  async function startCoreSyncFromPanel(rotateMirror) {
+    try {
+      const p = await apiPost('/api/hub/sync', { rotateMirror: !!rotateMirror });
+      renderUpdCoreProgress(p);
+      if (updCorePollTimer) clearInterval(updCorePollTimer);
+      updCorePollTimer = setInterval(pollUpdCoreProgress, 250);
+    } catch (err) {
+      showToast(`启动底库同步失败：${err.message}`);
+    }
+  }
+
   async function openReleaseViaBackend() {
     const url = (latestUpdateInfo && latestUpdateInfo.releaseUrl) || 'https://github.com/MingShengZouZu/StarRailRunner/releases';
     try {
@@ -702,31 +837,103 @@
     }
   }
 
+  async function refreshUpdatePanelCoreInfo() {
+    try {
+      const h = await apiGet('/api/hub/status');
+      const core = (h && h.core) || {};
+      const manifest = core.manifest || {};
+      $('#updCoreVerBadge').textContent = manifest.version ? `v${manifest.version}` : '未同步';
+      $('#updDataRootText').textContent = h.dataRoot ? `<dataRoot>: ${h.dataRoot}` : '<dataRoot> 尚未配置';
+      const installed = new Set(core.installed || []);
+      const packs = [
+        { id: 'core-meta', required: true },
+        { id: 'icons-common', required: true },
+        { id: 'art-hd', required: false },
+      ];
+      $('#updCorePacks').innerHTML = packs.map((pk) => {
+        const ok = installed.has(pk.id);
+        const cls = ok ? 'chip ok' : (pk.required ? 'chip warn' : 'chip');
+        const label = ok ? '已就绪' : (pk.required ? '缺失（必需）' : '未安装（本模块不需）');
+        return `<span class="${cls}"><code>${esc(pk.id)}</code> · ${label}</span>`;
+      }).join('');
+    } catch (_e) {}
+  }
+
+  function renderAppUpdateCard(info) {
+    const embedded = document.documentElement.classList.contains('sr-embedded');
+    const cur = (info && info.currentVersion) || '—';
+    $('#updAppVerBadge').textContent = `v${cur}`;
+    if (!info) {
+      $('#updVerInfo').textContent = '点击「检查更新」查询最新 Release。';
+      $('#updDesc').textContent = '';
+      $('#btnApplyUpdate').hidden = true;
+      return;
+    }
+    if (!info.ok) {
+      $('#updVerInfo').textContent = `当前版本 v${cur}（暂无法连接 GitHub 检查更新）`;
+      $('#updDesc').textContent = info.error || '';
+      $('#btnApplyUpdate').hidden = true;
+      return;
+    }
+    if (!info.hasUpdate) {
+      $('#updVerInfo').innerHTML = `当前 <code>v${esc(cur)}</code> 已是最新版本。`;
+      $('#updDesc').textContent = embedded
+        ? '当前处于 StarRailToolbox 内嵌模式，由 Toolbox 统一管理模块更新。'
+        : '如需重新下载完整绿色包，可点击「打开 Release 页」。';
+      $('#btnApplyUpdate').hidden = true;
+      return;
+    }
+    $('#updVerInfo').innerHTML = `发现新版本：<code>v${esc(cur)}</code> → <code>v${esc(info.latestVersion)}</code>`;
+    if (embedded) {
+      $('#btnApplyUpdate').hidden = true;
+      $('#updDesc').textContent = '当前由 StarRailToolbox 托管，请在 Toolbox 中统一更新，避免内嵌标签页断连。';
+      return;
+    }
+    const hasPatch = Boolean(info.patchUrl);
+    $('#btnApplyUpdate').hidden = !hasPatch;
+    $('#btnOpenRelease').className = hasPatch ? 'btn-secondary' : 'btn-primary';
+    $('#updDesc').textContent = hasPatch
+      ? '将下载轻量增量补丁包（app-patch.zip），完成 SHA256 校验后原子覆盖并自动重启（失败自动回滚）。'
+      : '此版本未提供轻量增量补丁包，请点击「打开 Release 页」下载最新完整绿色包。';
+  }
+
+  async function openDualUpdateModal() {
+    $('#updateProgressBox').hidden = true;
+    $('#updCoreProgressBox').hidden = true;
+    $('#btnCancelUpdate').hidden = true;
+    $('#btnRetryUpdate').hidden = true;
+    $('#btnApplyUpdate').disabled = false;
+    $('#updateModal').hidden = false;
+    renderAppUpdateCard(latestUpdateInfo);
+    refreshUpdatePanelCoreInfo();
+    if (!latestUpdateInfo) {
+      const res = await checkAppUpdateAsync();
+      renderAppUpdateCard(res);
+    }
+  }
+
   function handleUpdatePillClick() {
     const embedded = document.documentElement.classList.contains('sr-embedded');
     if (embedded) {
       showToast('当前由 StarRailToolbox 托管，请在 Toolbox 中统一更新');
       return;
     }
-    if (!latestUpdateInfo) return;
-    $('#updVerInfo').innerHTML = `当前版本 <code>v${esc(latestUpdateInfo.currentVersion)}</code> → 最新版本 <code>v${esc(latestUpdateInfo.latestVersion)}</code>`;
-    const hasPatch = Boolean(latestUpdateInfo.patchUrl);
-    $('#btnApplyUpdate').hidden = !hasPatch;
-    $('#btnOpenRelease').className = hasPatch ? 'btn-secondary' : 'btn-primary';
-    $('#updDesc').textContent = hasPatch
-      ? '将自动下载轻量增量补丁包（app-patch.zip），完成 SHA256 校验后原子覆盖并自动重启（失败自动回滚）。'
-      : '此版本未提供轻量增量补丁包（涉及运行时大改），请点击下方按钮在系统浏览器下载最新完整绿色包。';
-    $('#updateProgressBox').hidden = true;
-    $('#btnCancelUpdate').hidden = true;
-    $('#btnRetryUpdate').hidden = true;
-    $('#btnApplyUpdate').disabled = false;
-    $('#updateModal').hidden = false;
+    openDualUpdateModal();
   }
 
   $('#topUpdatePill').onclick = handleUpdatePillClick;
   $('#embUpdatePill').onclick = handleUpdatePillClick;
+  $('#btnOpenUpdateFromSettings').onclick = () => {
+    $('#settingsModal').hidden = true;
+    openDualUpdateModal();
+  };
   $('#btnCloseUpdate').onclick = () => { $('#updateModal').hidden = true; };
   $('#updateModal').onclick = (e) => { if (e.target === $('#updateModal')) $('#updateModal').hidden = true; };
+  $('#btnRecheckUpdate').onclick = async () => {
+    $('#updVerInfo').textContent = '正在检查最新版本...';
+    const res = await checkAppUpdateAsync();
+    renderAppUpdateCard(res);
+  };
   $('#btnApplyUpdate').onclick = () => startAppPatchUpdate(false);
   $('#btnRetryUpdate').onclick = () => startAppPatchUpdate(true);
   $('#btnOpenRelease').onclick = openReleaseViaBackend;
@@ -738,12 +945,26 @@
       showToast(`取消更新失败：${err.message}`);
     }
   };
+  $('#btnUpdSyncCore').onclick = () => startCoreSyncFromPanel(false);
+  $('#btnUpdRetryCore').onclick = () => startCoreSyncFromPanel(true);
+  $('#btnUpdCancelCore').onclick = async () => {
+    try {
+      const p = await apiPost('/api/hub/sync/cancel', {});
+      renderUpdCoreProgress(p);
+    } catch (err) {
+      showToast(`取消同步失败：${err.message}`);
+    }
+  };
+  $('#btnUpdSwitchRoot').onclick = () => {
+    $('#updateModal').hidden = true;
+    openSettingsModal();
+  };
 
   function checkAppUpdateAsync() {
     const embedded = document.documentElement.classList.contains('sr-embedded');
-    apiGet('/api/hub/check-update').then((res) => {
-      if (!res || !res.ok || !res.hasUpdate) return;
-      latestUpdateInfo = res;
+    return apiGet('/api/hub/check-update').then((res) => {
+      if (res) latestUpdateInfo = res;
+      if (!res || !res.ok || !res.hasUpdate) return res;
       if (embedded) {
         const embPill = $('#embUpdatePill');
         if (embPill) {
@@ -757,7 +978,8 @@
           $('#topUpdateText').textContent = `发现新版 v${res.latestVersion}`;
         }
       }
-    }).catch(() => {});
+      return res;
+    }).catch(() => null);
   }
 
   // 首屏立即异步加载，不阻塞渲染 (§4.3)；支持 ?char=&cone=&auto=1 跨模块直达

@@ -193,7 +193,11 @@ def test_embedded_mode_blocks_in_place_update_and_open_url_validates():
         httpd.shutdown()
         httpd.server_close()
 
-    # 3. 确认 web/index.html 中 #topUpdatePill 已不是 target="_blank" 静态链接
+    # 3. 确认 web/index.html 对齐 §8.6：无 target="_blank"、有精简开拓力浮层（不展示星琼）与极简双卡片更新面板
     html = Path("web/index.html").read_text(encoding="utf-8")
     assert 'id="topUpdatePill"' in html
     assert 'target="_blank"' not in html
+    assert 'id="staminaPopover"' in html
+    assert 'class="update-dual-grid"' in html
+    assert 'id="updCorePacks"' in html
+    assert "星琼" not in html
