@@ -23,8 +23,12 @@ class SecurityError(Exception):
 
 class SessionGuard:
     def __init__(self, port: int, token: str | None = None, toolbox_port: int = 8730) -> None:
-        self.port = int(port)
+        self.toolbox_port = int(toolbox_port)
         self.token = token or secrets.token_urlsafe(24)
+        self.set_port(port)
+
+    def set_port(self, port: int) -> None:
+        self.port = int(port)
         self.allowed_hosts = {
             f"127.0.0.1:{self.port}",
             f"localhost:{self.port}",
@@ -32,8 +36,8 @@ class SessionGuard:
         self.allowed_origins = {
             f"http://127.0.0.1:{self.port}",
             f"http://localhost:{self.port}",
-            f"http://127.0.0.1:{toolbox_port}",
-            f"http://localhost:{toolbox_port}",
+            f"http://127.0.0.1:{self.toolbox_port}",
+            f"http://localhost:{self.toolbox_port}",
         }
 
     def validate_host(self, headers: Mapping[str, str]) -> None:

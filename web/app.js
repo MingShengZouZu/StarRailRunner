@@ -539,8 +539,113 @@
   };
   $('#btnGuideSave').onclick = () => saveHubRoot($('#guideDataRoot').value.trim());
 
+  // ---------------- §5.4 可视化底库下载进度与静默更新检测 ----------------
+  let syncPollTimer = null;
+
+  function fmtBytes(n) {
+    const v = Number(n) || 0;
+    if (v <= 0) return '0 B';
+    if (v < 1024) return `${v} B`;
+    if (v < 1024 * 1024) return `${(v / 1024).toFixed(1)} KB`;
+    return `${(v / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
+  function renderSyncProgress(p) {
+    const box = $('#syncProgressBox');
+    const fill = $('#syncProgressFill');
+    const errEl = $('#syncError');
+    box.hidden = false;
+    $('#syncStageLabel').textContent = p.stageLabel || p.stage || '准备中...';
+    const pct = Number(p.percent) || 0;
+    const unknownTotal = (p.stage === 'connecting' || p.stage === 'verifying' || p.stage === 'extracting' || (p.stage === 'downloading' && !(p.totalBytes > 0)));
+    fill.classList.toggle('indeterminate', unknownTotal && !p.done);
+    fill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+    $('#syncPercent').textContent = unknownTotal && !p.done ? '…' : `${pct.toFixed(1)}%`;
+    $('#syncBytes').textContent = p.totalBytes > 0
+      ? `${fmtBytes(p.downloadedBytes)} / ${fmtBytes(p.totalBytes)}`
+      : (p.downloadedBytes > 0 ? `${fmtBytes(p.downloadedBytes)} / 未知` : '—');
+    $('#syncSpeed').textContent = p.speedBps > 0 ? `${fmtBytes(p.speedBps)}/s` : '—';
+    $('#syncMirror').textContent = `镜像：${p.mirror || '自动测速'}`;
+
+    const running = !p.done;
+    $('#btnGuideSync').disabled = running;
+    $('#btnGuideCancel').hidden = !running;
+    $('#btnGuideRetry').hidden = !(p.stage === 'error');
+    if (p.error) {
+      errEl.hidden = false;
+      errEl.textContent = `下载异常：${p.error}`;
+    } else {
+      errEl.hidden = true;
+      errEl.textContent = '';
+    }
+  }
+
+  async function pollSyncProgress() {
+    try {
+      const p = await apiGet('/api/hub/sync/progress');
+      renderSyncProgress(p);
+      if (p.done) {
+        clearInterval(syncPollTimer);
+        syncPollTimer = null;
+        if (p.stage === 'done') {
+          showToast('StarRailCore 底库初始化完成');
+          setTimeout(() => loadOptions(), 350);
+        }
+      }
+    } catch (err) {
+      clearInterval(syncPollTimer);
+      syncPollTimer = null;
+      showToast(`进度查询失败：${err.message}`);
+    }
+  }
+
+  async function startCoreSync(rotateMirror) {
+    const dataRoot = $('#guideDataRoot').value.trim();
+    try {
+      const p = await apiPost('/api/hub/sync', { dataRoot, rotateMirror: !!rotateMirror });
+      renderSyncProgress(p);
+      if (syncPollTimer) clearInterval(syncPollTimer);
+      syncPollTimer = setInterval(pollSyncProgress, 250);
+    } catch (err) {
+      showToast(`启动初始化失败：${err.message}`);
+    }
+  }
+
+  $('#btnGuideSync').onclick = () => startCoreSync(false);
+  $('#btnGuideRetry').onclick = () => startCoreSync(true);
+  $('#btnGuideCancel').onclick = async () => {
+    try {
+      const p = await apiPost('/api/hub/sync/cancel', {});
+      renderSyncProgress(p);
+    } catch (err) {
+      showToast(`取消失败：${err.message}`);
+    }
+  };
+
+  function checkAppUpdateAsync() {
+    const embedded = document.documentElement.classList.contains('sr-embedded');
+    apiGet('/api/hub/check-update').then((res) => {
+      if (!res || !res.ok || !res.hasUpdate) return;
+      const pill = $('#topUpdatePill');
+      if (!pill) return;
+      pill.hidden = false;
+      if (embedded) {
+        $('#topUpdateText').textContent = `v${res.latestVersion} · 由 StarRailToolbox 统一更新`;
+        pill.removeAttribute('href');
+        pill.onclick = (e) => {
+          e.preventDefault();
+          showToast('当前为 Toolbox 内嵌模式，请由 StarRailToolbox 统一更新');
+        };
+      } else {
+        $('#topUpdateText').textContent = `发现新版 v${res.latestVersion}`;
+        pill.href = res.releaseUrl || 'https://github.com/MingShengZouZu/StarRailRunner/releases';
+      }
+    }).catch(() => {});
+  }
+
   // 首屏立即异步加载，不阻塞渲染 (§4.3)；支持 ?char=&cone=&auto=1 跨模块直达
   loadOptions().then(() => {
+    setTimeout(checkAppUpdateAsync, 1200);
     const qs = new URLSearchParams(location.search);
     const qChar = qs.get('char');
     const qCone = qs.get('cone');

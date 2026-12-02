@@ -593,3 +593,126 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
     animation-duration: 0.01ms !important;
   }
 }
+
+/* §5.4 独立引导卡片、统一可视化下载进度与静默更新提示 */
+.update-pill {
+  text-decoration: none;
+  color: var(--sr-accent-2, #f6e0a2);
+  border-color: rgba(228, 195, 120, 0.35);
+  background: rgba(228, 195, 120, 0.08);
+  cursor: pointer;
+}
+.update-pill:hover {
+  border-color: rgba(228, 195, 120, 0.65);
+  background: rgba(228, 195, 120, 0.14);
+}
+.dot-gold {
+  background: var(--sr-accent, #e4c378);
+  box-shadow: 0 0 8px rgba(228, 195, 120, 0.7);
+}
+.guide-card {
+  max-width: 720px;
+  margin: 18px auto;
+}
+.guide-step {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(143, 155, 178, 0.14);
+}
+.guide-step-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sr-text, #edf2ff);
+  margin-bottom: 10px;
+}
+.guide-step-title > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(228, 195, 120, 0.16);
+  color: var(--sr-accent, #e4c378);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.guide-packs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.guide-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.sync-progress {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: var(--sr-radius-md, 10px);
+  background: rgba(9, 13, 24, 0.72);
+  border: 1px solid rgba(110, 168, 254, 0.22);
+}
+.sync-progress-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.sync-stage {
+  color: var(--sr-text, #edf2ff);
+  font-weight: 500;
+}
+.sync-percent {
+  color: var(--sr-accent, #e4c378);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.progress-track {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(143, 155, 178, 0.18);
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--sr-blue, #6ea8fe), var(--sr-accent, #e4c378));
+  transition: width 140ms ease-out;
+}
+.progress-fill.indeterminate {
+  width: 38% !important;
+  animation: sr-indeterminate 1.2s ease-in-out infinite;
+}
+@keyframes sr-indeterminate {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+.sync-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--sr-muted, #8f9bb2);
+  font-variant-numeric: tabular-nums;
+}
+.sync-error {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--sr-danger, #f87171);
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress-fill.indeterminate { animation: none; width: 100% !important; }
+}

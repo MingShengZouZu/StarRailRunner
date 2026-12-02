@@ -22,7 +22,7 @@
 
 ![StarRailRunner 主界面：星穹黑金无边框桌面端](docs/screenshots/main.png)
 
-> 遵循 **StarRailHub Design System v1（星穹黑金智库）** 与 [CONTRACT.md v2.3.3](https://github.com/MingShengZouZu/StarRailCore/blob/main/docs/CONTRACT.md)，采用深空黑金暗色无边框桌面端与等宽数字排版，支持独立运行与 `StarRailToolbox` 多标签页无感内嵌。
+> 遵循 **StarRailHub Design System v1（星穹黑金智库）** 与 [CONTRACT.md v2.5](https://github.com/MingShengZouZu/StarRailCore/blob/main/docs/CONTRACT.md)，采用深空黑金暗色无边框桌面端与等宽数字排版，支持独立运行与 `StarRailToolbox` 多标签页无感内嵌。
 
 ---
 
@@ -85,13 +85,11 @@ flowchart TB
 
 ```text
 StarRailRunner/
-├── StarRailRunner.exe           # 主执行程序（位于根目录，双击即启动）
-├── StarRailRunner.exe.config    # .NET 远程源加载配置 (防 Zone.Identifier 报错)
-├── _internal/                   # PyInstaller --onedir 运行时目录
 ├── module.json                  # StarRailToolbox 模块清单 (id: runner, port: 8734)
 ├── AGENTS.md                    # 仓库开发铁律与生态规范门禁
+├── pyproject.toml               # Python 项目与测试配置
 ├── scripts/                     # 启动脚本 (runner_app.py)、打包脚本 (build.py) 与依赖清单
-├── starrail_runner/             # 轻 Hub 协议、领域计算、小助手适配器、安全 HTTP 服务
+├── starrail_runner/             # 轻 Hub 协议、底库同步、领域计算、小助手适配器、安全 HTTP 服务
 ├── web/                         # StarRailHub Design System v1 前端与全家桶图标
 └── tests/                       # 自动化单元测试与安全边界测试
 ```
@@ -103,13 +101,16 @@ python scripts/runner_app.py
 # 本地无窗口模式启动（供 StarRailToolbox 多标签内嵌调试）
 python scripts/runner_app.py --no-gui --port 8734
 
+# 无头启动自检（§5.3 CI 与发版门禁）
+python scripts/runner_app.py --smoke-test
+
 # 运行完整自动化测试
 pytest -q
 
 # 运行生态跨仓规范体检（发版前必跑）
 python ../StarRailCore/scripts/check_repo_contract.py . --strict
 
-# 构建根目录主程序与双包发行资产（release.zip + app-patch.zip + .sha256）
+# 构建统一输出目录 dist/ 下的双包发行资产（release.zip + app-patch.zip + .sha256）
 python scripts/build.py
 ```
 
@@ -119,4 +120,4 @@ python scripts/build.py
 
 - 本项目所展示的游戏名称、角色、光锥、材料及图标版权均归 **米哈游（HoYoverse）** 所有，本项目仅作为非商业开源工具与自动化前端调度器使用。
 - 自动化执行能力基于第三方开源项目 [March7thAssistant（三月七小助手）](https://github.com/moesnow/March7thAssistant)，请遵守相关使用条款。
-- 本项目代码基于 [MIT License](LICENSE) 开源，生态架构遵循 [StarRailCore CONTRACT.md v2.3.3](https://github.com/MingShengZouZu/StarRailCore/blob/main/docs/CONTRACT.md)。
+- 本项目代码基于 [MIT License](LICENSE) 开源，生态架构遵循 [StarRailCore CONTRACT.md v2.5](https://github.com/MingShengZouZu/StarRailCore/blob/main/docs/CONTRACT.md)。

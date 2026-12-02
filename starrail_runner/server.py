@@ -1,15 +1,30 @@
-"""本地回环 HTTP 服务（仅绑定 127.0.0.1，遵循 CONTRACT.md v2.3 §4.2 & §5.1）。"""
+"""本地回环 HTTP 服务（仅绑定 127.0.0.1，遵循 CONTRACT.md v2.5 §4.2 / §5.1 / §5.3 / §5.4）。"""
 from __future__ import annotations
 
 import hashlib
 import json
 import mimetypes
+import os
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Callable
 
-from . import APP_ID, APP_NAME, CONTRACT_VERSION, DEFAULT_PORT, __version__, config, data, detect, hub, plan as plan_mod, runner, security
+from . import (
+    APP_ID,
+    APP_NAME,
+    CONTRACT_VERSION,
+    DEFAULT_PORT,
+    __version__,
+    bootstrap_sync,
+    config,
+    data,
+    detect,
+    hub,
+    plan as plan_mod,
+    runner,
+    security,
+)
 
 MAX_BODY_BYTES = 256 * 1024  # 256 KB 请求体上限
 
@@ -36,15 +51,19 @@ def _strict_bool(val: Any, name: str, default: bool) -> bool:
 def create_server(
     port: int = DEFAULT_PORT,
     *,
+    embedded: bool = False,
     web_dir: Path | None = None,
     data_store: data.DataStore | None = None,
     guard: security.SessionGuard | None = None,
     dir_picker: Callable[[str, str], str] | None = None,
+    sync_mgr: bootstrap_sync.CoreSyncManager | None = None,
 ) -> tuple[ThreadingHTTPServer, security.SessionGuard]:
     """创建仅监听 127.0.0.1 的 HTTP 服务实例（便于测试注入依赖）。"""
     web_root = (web_dir or (hub.app_root() / "web")).resolve()
     store = data_store or data.store
     session_guard = guard or security.SessionGuard(port=port)
+    core_sync = sync_mgr or bootstrap_sync.sync_manager
+    bound_port_box = [port]
 
     class RunnerHandler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -132,12 +151,15 @@ def create_server(
                 dr = hub.get_data_root()
                 self._send_json(200, {
                     "ok": True,
+                    "id": APP_ID,
+                    "version": __version__,
+                    "pid": os.getpid(),
+                    "embedded": bool(embedded),
                     "status": "ok",
                     "app": APP_ID,
                     "name": APP_NAME,
-                    "version": __version__,
                     "contractVersion": CONTRACT_VERSION,
-                    "port": port,
+                    "port": bound_port_box[0],
                     "dataRoot": str(dr) if dr else "",
                     "coreReady": packs["ready"],
                 })
@@ -156,6 +178,14 @@ def create_server(
                     "dataSource": store.data_source,
                     "auxSource": store.aux_source,
                 })
+                return
+
+            if path == "/api/hub/sync/progress":
+                self._send_json(200, core_sync.snapshot())
+                return
+
+            if path == "/api/hub/check-update":
+                self._send_json(200, bootstrap_sync.check_app_update())
                 return
 
             if path == "/api/options":
@@ -232,6 +262,8 @@ def create_server(
             high_risk = path in (
                 "/api/hub/data-root",
                 "/api/hub/pick-dir",
+                "/api/hub/sync",
+                "/api/hub/sync/cancel",
                 "/api/inventory",
                 "/api/farm-plan",
                 "/api/m7a/dir",
@@ -253,6 +285,14 @@ def create_server(
                     self._handle_set_data_root(body)
                 elif path == "/api/hub/pick-dir":
                     self._handle_pick_dir(body)
+                elif path == "/api/hub/sync":
+                    raw_root = str(body.get("dataRoot") or "").strip() or None
+                    rotate = _strict_bool(body.get("rotateMirror"), "rotateMirror", False)
+                    snap = core_sync.start(raw_root, rotate_mirror=rotate)
+                    self._send_json(200, {"ok": True, **snap})
+                elif path == "/api/hub/sync/cancel":
+                    snap = core_sync.cancel()
+                    self._send_json(200, {"ok": True, **snap})
                 elif path == "/api/inventory":
                     saved = hub.write_inventory(body, source=APP_ID)
                     self._send_json(200, {"ok": True, "inventory": saved})
@@ -454,6 +494,54 @@ def create_server(
             status_code = 200 if res.get("ok") else (409 if res.get("busy") else 500)
             self._send_json(status_code, res)
 
-    httpd = ThreadingHTTPServer(("127.0.0.1", port), RunnerHandler)
-    httpd.daemon_threads = True
+    class _ExclusiveHTTPServer(ThreadingHTTPServer):
+        allow_reuse_address = False
+        daemon_threads = True
+
+    httpd = _ExclusiveHTTPServer(("127.0.0.1", port), RunnerHandler)
+    actual_port = int(httpd.server_address[1])
+    bound_port_box[0] = actual_port
+    session_guard.set_port(actual_port)
     return httpd, session_guard
+
+
+def bind_server_with_fallback(
+    preferred_port: int = DEFAULT_PORT,
+    *,
+    embedded: bool = False,
+    max_tries: int = 50,
+    **kwargs: Any,
+) -> tuple[ThreadingHTTPServer | None, security.SessionGuard | None, int, str]:
+    """§5.3 端口冲突防闪退：
+    1. 优先绑定 preferred_port；
+    2. 若遇占用，先探活 GET /api/status：若 id 与自身一致则返回 mode='reused'；
+    3. 若被第三方程序占用，则自动顺延寻找空闲端口（最后兜底 port=0），严禁直接崩溃闪退。
+    """
+    try:
+        httpd, guard = create_server(port=preferred_port, embedded=embedded, **kwargs)
+        actual_port = int(httpd.server_address[1])
+        return httpd, guard, actual_port, "primary"
+    except OSError:
+        raw = hub.http_get_local(f"http://127.0.0.1:{preferred_port}/api/status", timeout=1.0)
+        probe: Any = None
+        if raw:
+            try:
+                probe = json.loads(raw.decode("utf-8"))
+            except Exception:
+                probe = None
+        if isinstance(probe, dict) and probe.get("ok") and (
+            probe.get("id") == APP_ID or probe.get("app") == APP_ID
+        ):
+            return None, None, preferred_port, "reused"
+
+    for candidate in range(preferred_port + 1, preferred_port + 1 + max_tries):
+        try:
+            httpd, guard = create_server(port=candidate, embedded=embedded, **kwargs)
+            actual_port = int(httpd.server_address[1])
+            return httpd, guard, actual_port, "fallback"
+        except OSError:
+            continue
+
+    httpd, guard = create_server(port=0, embedded=embedded, **kwargs)
+    actual_port = int(httpd.server_address[1])
+    return httpd, guard, actual_port, "fallback"

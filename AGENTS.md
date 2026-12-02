@@ -1,6 +1,6 @@
 # StarRailRunner 仓库开发铁律（AGENTS.md）
 
-- **唯一权威规范（单点维护铁律）**：`MingShengZouZu/StarRailCore/docs/CONTRACT.md`（本地兄弟路径 `../StarRailCore/docs/CONTRACT.md`，当前对齐 `v2.3.3`）。凡涉及跨模块目录/文件格式、端口、`module.json`/`registry.json`、内嵌协议、视觉 Token、README 主页或发版流程，**必须先按需查阅该文档**；**严禁在本仓库保留本地 `CONTRACT.md` 副本**，亦严禁单边分叉修改契约。
+- **唯一权威规范（单点维护铁律）**：`MingShengZouZu/StarRailCore/docs/CONTRACT.md`（本地兄弟路径 `../StarRailCore/docs/CONTRACT.md`，当前对齐 `v2.5`）。凡涉及跨模块目录/文件格式、端口、`module.json`/`registry.json`、内嵌协议、视觉 Token、README 主页或发版流程，**必须先按需查阅该文档**；**严禁在本仓库保留本地 `CONTRACT.md` 副本**，亦严禁单边分叉修改契约。
 - **命名与端口红线**：全生态统一无连字符 PascalCase，端口固定为：
   - `StarRailCore`（纯数据底库，无端口）
   - `StarRailToolbox`（`:8730`）
@@ -9,8 +9,9 @@
   - `StarRailOCR`（`:8733`）
   - **`StarRailRunner`（`:8734`，本仓库）**
   - 禁止在新代码、新配置与新文档中使用已淘汰旧名 `StarRailData` 及废止字段 `dataPacks`（统一用 `requires` / `optional`）。
-- **根目录与模块布局约束**：
-  - 根目录仅保留主执行程序（`StarRailRunner.exe` 及必需同级运行时 `StarRailRunner.exe.config`、`_internal/`）与仓库必要元数据/文档（`module.json`、`README.md`、`AGENTS.md`、`LICENSE`、`.gitignore`、`pyproject.toml`）。
+- **根目录与输出目录清洁约束（§7.1 / §7.3）**：
+  - Git 仓库根目录仅保留必要元数据/文档（`module.json`、`README.md`、`AGENTS.md`、`LICENSE`、`.gitignore`、`pyproject.toml`）；**严禁将 `*.exe`、`*.exe.config`、`_internal/`、`build/`、`dist/`、`*.log` 提交进 Git**。
+  - 打包输出目录全生态统一为 `dist/`（严禁使用 `release/`），同时支持 `--no-gui`、`--port`、`--smoke-test`、端口占用防闪退与 §5.4 可视化底库初始化进度。
   - 其余启动脚本、打包脚本与依赖清单统一收纳至 `scripts/`，业务源码在 `starrail_runner/`，前端资源在 `web/`，测试在 `tests/`。
 - **共享目录与数据安全**：
   - 绝不硬编码 `<dataRoot>` 路径或开发者个人路径，一律通过 `STARRAIL_DATA_DIR` → `STARRAIL_HUB_HOME` → `%LOCALAPPDATA%\StarRailHub\bootstrap.json` 解析；零内置游戏数据。

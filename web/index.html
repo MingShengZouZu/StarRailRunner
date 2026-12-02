@@ -25,6 +25,10 @@
     </div>
     <div class="topbar-drag pywebview-drag-region" aria-hidden="true"></div>
     <div class="topbar-tools">
+      <a class="pill update-pill" id="topUpdatePill" hidden target="_blank" rel="noopener" title="发现新版本">
+        <span class="dot dot-gold"></span>
+        <span id="topUpdateText">有新版本</span>
+      </a>
       <span class="pill stamina-pill" id="topStaminaPill" hidden title="来自共享 user/inventory.json"></span>
       <span class="pill status-pill" id="topStatusPill" title="三月七小助手状态">
         <span class="dot" id="topStatusDot"></span>
@@ -54,22 +58,56 @@
       </div>
     </div>
 
-    <!-- 缺 core-meta / 首次引导卡片 (§4.1) -->
+    <!-- 缺 core-meta / 首次引导卡片 (§5.4 3 步星轨居中卡片 + 统一可视化下载进度) -->
     <section class="card guide-card" id="guideCard" hidden>
       <div class="guide-head">
-        <span class="badge badge-warn">需要初始化共享底库</span>
-        <h2 id="guideTitle">未检测到 StarRailCore 基础数据</h2>
+        <span class="badge badge-warn">首次启动 / 初始化共享底库</span>
+        <h2 id="guideTitle">初始化 StarRailCore 基础数据</h2>
       </div>
       <p class="guide-desc" id="guideDesc">
-        StarRailRunner 零内置游戏数据，直接共享本机 <code>&lt;dataRoot&gt;/data/</code> 中的 <code>StarRailCore</code> 底库。
-        请通过 <strong>StarRailToolbox</strong> 同步 <code>core-meta</code> 与 <code>icons-common</code>，或在下方指定已有共享目录。
+        StarRailRunner 零内置游戏数据，按需共享本机 <code>&lt;dataRoot&gt;/data/</code> 中的 <code>StarRailCore</code> 底库（仅拉取必需分包 <code>core-meta</code> 与 <code>icons-common</code>，约 6.6 MB）。
       </p>
-      <div class="guide-path-row">
-        <input type="text" id="guideDataRoot" class="input mono" placeholder="例如 D:\StarRailHubData">
-        <button type="button" class="btn-secondary" id="btnGuidePick">选择目录…</button>
-        <button type="button" class="btn-primary" id="btnGuideSave">保存并重新加载</button>
+
+      <div class="guide-step">
+        <div class="guide-step-title"><span>1</span> 定位或选择共享总目录 <code>&lt;dataRoot&gt;</code></div>
+        <div class="guide-path-row">
+          <input type="text" id="guideDataRoot" class="input mono" placeholder="例如 D:\StarRailHubData">
+          <button type="button" class="btn-secondary" id="btnGuidePick">选择目录…</button>
+          <button type="button" class="btn-secondary" id="btnGuideSave">仅保存路径</button>
+        </div>
       </div>
-      <p class="hint" id="guideHint"></p>
+
+      <div class="guide-step">
+        <div class="guide-step-title"><span>2</span> 所需底库分包与一键初始化</div>
+        <div class="guide-packs">
+          <span class="chip"><code>core-meta</code> · 角色/光锥/副本元数据（~0.3 MB）</span>
+          <span class="chip"><code>icons-common</code> · 通用图标素材（~6.3 MB）</span>
+        </div>
+        <div class="guide-actions">
+          <button type="button" class="btn-primary" id="btnGuideSync">一键下载并初始化</button>
+          <button type="button" class="btn-secondary" id="btnGuideCancel" hidden>取消</button>
+          <button type="button" class="btn-secondary" id="btnGuideRetry" hidden>切换镜像重试</button>
+        </div>
+      </div>
+
+      <!-- §5.4 统一可视化下载进度组件 -->
+      <div class="sync-progress" id="syncProgressBox" hidden>
+        <div class="sync-progress-head">
+          <span class="sync-stage" id="syncStageLabel">正在连接镜像源...</span>
+          <span class="sync-percent num" id="syncPercent">0.0%</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="syncProgressFill"></div>
+        </div>
+        <div class="sync-progress-meta num">
+          <span id="syncBytes">0 B / —</span>
+          <span id="syncSpeed">—</span>
+          <span id="syncMirror">镜像：—</span>
+        </div>
+        <p class="sync-error" id="syncError" hidden></p>
+      </div>
+
+      <p class="hint" id="guideHint">提示：也可配合 <strong>StarRailToolbox</strong> 统一管理全生态模块与底库更新。</p>
     </section>
 
     <!-- 提示横幅 -->
