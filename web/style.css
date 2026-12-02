@@ -717,12 +717,14 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   .progress-fill.indeterminate { animation: none; width: 100% !important; }
 }
 
-/* §8.6 通用资源状态胶囊条（32px 轻胶囊 + 悬浮/点击详情浮层）与极简双卡片更新面板 */
+/* §8.6 通用资源状态胶囊条（一体式毛玻璃微胶囊 + 优先底库原版图标/16x16单色线性SVG）与极简双卡片更新面板 */
 .stamina-pill {
   height: 32px;
-  padding: 0 11px;
+  padding: 0 10px;
   border-radius: 999px;
-  background: var(--sr-surface, rgba(20, 27, 46, 0.78));
+  background: rgba(16, 22, 38, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--sr-line, rgba(228, 195, 120, 0.28));
   color: var(--sr-gold, #e4c378);
   font-size: 12px;
@@ -732,11 +734,37 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   align-items: center;
   gap: 6px;
   cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   transition: border-color 140ms ease, background 140ms ease;
 }
 .stamina-pill:hover {
   border-color: rgba(228, 195, 120, 0.62);
   background: rgba(228, 195, 120, 0.12);
+}
+.sr-icon-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--sr-gold, #e4c378);
+}
+.sr-icon-slot.muted {
+  color: var(--sr-muted, #8f9bb2);
+}
+.sr-res-icon,
+.sr-res-svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+  object-fit: contain;
+}
+.sp-title,
+.sp-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .stamina-popover {
   position: fixed;

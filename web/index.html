@@ -310,16 +310,49 @@
     </div>
   </div>
 
-  <!-- §8.6 精简开拓力胶囊详情浮层（展示后备/燃料/折合可刷本数，不展示星琼） -->
+  <!-- §8.6 精简开拓力胶囊详情浮层（优先底库原版游戏图标，备选 16x16 单色线性 SVG；不展示星琼） -->
   <div class="stamina-popover" id="staminaPopover" hidden role="tooltip">
     <div class="sp-head">
-      <span>✦ 开拓力与燃料概览</span>
+      <span class="sp-title">
+        <span class="sr-icon-slot">
+          <img class="sr-res-icon" src="/assets/icon/item/11.png" width="16" height="16" alt="" onerror="this.hidden=true;this.nextElementSibling.hidden=false">
+          <svg class="sr-res-svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" hidden aria-hidden="true"><path d="M8 1.5L9.7 6.3L14.5 8L9.7 9.7L8 14.5L6.3 9.7L1.5 8L6.3 6.3Z"/></svg>
+        </span>
+        <span>开拓力与燃料概览</span>
+      </span>
       <span class="sp-time num" id="spUpdatedAt">—</span>
     </div>
     <div class="sp-grid num">
-      <div class="sp-row"><span>当前开拓力</span><strong id="spPower">0 / 300</strong></div>
-      <div class="sp-row"><span>后备开拓力</span><strong id="spReserved">0</strong></div>
-      <div class="sp-row"><span>燃料</span><strong id="spFuel">0 瓶</strong></div>
+      <div class="sp-row">
+        <span class="sp-label">
+          <span class="sr-icon-slot">
+            <img class="sr-res-icon" src="/assets/icon/item/11.png" width="16" height="16" alt="" onerror="this.hidden=true;this.nextElementSibling.hidden=false">
+            <svg class="sr-res-svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" hidden aria-hidden="true"><path d="M8 1.5L9.7 6.3L14.5 8L9.7 9.7L8 14.5L6.3 9.7L1.5 8L6.3 6.3Z"/></svg>
+          </span>
+          <span>当前开拓力</span>
+        </span>
+        <strong id="spPower">0 / 300</strong>
+      </div>
+      <div class="sp-row">
+        <span class="sp-label">
+          <span class="sr-icon-slot muted">
+            <img class="sr-res-icon" src="/assets/icon/item/12.png" width="16" height="16" alt="" onerror="this.hidden=true;this.nextElementSibling.hidden=false">
+            <svg class="sr-res-svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" hidden aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 4.8V8L10.4 9.6"/></svg>
+          </span>
+          <span>后备开拓力</span>
+        </span>
+        <strong id="spReserved">0</strong>
+      </div>
+      <div class="sp-row">
+        <span class="sp-label">
+          <span class="sr-icon-slot muted">
+            <img class="sr-res-icon" src="/assets/icon/item/201.png" width="16" height="16" alt="" onerror="this.hidden=true;this.nextElementSibling.hidden=false">
+            <svg class="sr-res-svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" hidden aria-hidden="true"><path d="M6 2.5H10M6.8 2.5V5L4.5 8.5V12.5A1.5 1.5 0 0 0 6 14H10A1.5 1.5 0 0 0 11.5 12.5V8.5L9.2 5V2.5"/></svg>
+          </span>
+          <span>燃料</span>
+        </span>
+        <strong id="spFuel">0 瓶</strong>
+      </div>
       <div class="sp-row sp-accent"><span>折合总开拓力</span><strong id="spTotal">0</strong></div>
       <div class="sp-row sp-accent"><span>约可刷本数</span><strong id="spRuns">0 次（40/次）</strong></div>
     </div>

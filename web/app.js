@@ -132,12 +132,18 @@
         }
       : null;
 
+    const POWER_ICON_HTML =
+      '<span class="sr-icon-slot">' +
+      '<img class="sr-res-icon" src="/assets/icon/item/11.png" width="16" height="16" alt="" onerror="this.hidden=true;this.nextElementSibling.hidden=false">' +
+      '<svg class="sr-res-svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" hidden aria-hidden="true"><path d="M8 1.5L9.7 6.3L14.5 8L9.7 9.7L8 14.5L6.3 9.7L1.5 8L6.3 6.3Z"/></svg>' +
+      '</span>';
+
     for (const id of ['#topStaminaPill', '#embStaminaPill']) {
       const el = $(id);
       if (!el) continue;
       if (!hasVal) { el.hidden = true; continue; }
-      // §8.6 StarRailRunner 执行端：仅常驻精简开拓力胶囊，不展示星琼
-      el.innerHTML = `<span aria-hidden="true">✦</span><span>${power}/${powerMax}</span>`;
+      // §8.6 StarRailRunner 执行端：一体式毛玻璃微胶囊，优先底库原版图标 + 16x16 单色线性 SVG 备选，不展示星琼
+      el.innerHTML = `${POWER_ICON_HTML}<span class="num">${power}/${powerMax}</span>`;
       el.hidden = false;
     }
 

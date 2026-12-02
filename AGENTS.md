@@ -11,18 +11,22 @@
   - 禁止在新代码、新配置与新文档中使用已淘汰旧名 `StarRailData` 及废止字段 `dataPacks`（统一用 `requires` / `optional`）。
 - **根目录与输出目录清洁约束（§7.1 / §7.3）**：
   - Git 仓库根目录仅保留必要元数据/文档（`module.json`、`README.md`、`AGENTS.md`、`LICENSE`、`.gitignore`、`pyproject.toml`）；**严禁将 `*.exe`、`*.exe.config`、`_internal/`、`build/`、`dist/`、`*.log` 提交进 Git**。
-  - 打包输出目录全生态统一为 `dist/`（严禁使用 `release/`），同时支持 `--no-gui`、`--port`、`--smoke-test`、端口占用防闪退与 §5.4 可视化底库初始化进度。
+  - 打包输出目录全生态统一为 `dist/`（严禁使用 `release/`）；绿色发行包解压根目录只留 `StarRailRunner.exe`、`StarRailRunner.exe.config`、`module.json` 与运行时必需目录。
   - 其余启动脚本、打包脚本与依赖清单统一收纳至 `scripts/`，业务源码在 `starrail_runner/`，前端资源在 `web/`，测试在 `tests/`。
-- **共享目录与数据安全**：
+- **共享目录、运行时与数据安全（§4 / §5）**：
+  - 全生态最低支持 **Python 3.10+**；文件 IO 强制显式 `encoding="utf-8"`，共享存档与关键配置写盘必须用**同目录临时文件 + `os.replace` 原子替换**。
   - 绝不硬编码 `<dataRoot>` 路径或开发者个人路径，一律通过 `STARRAIL_DATA_DIR` → `STARRAIL_HUB_HOME` → `%LOCALAPPDATA%\StarRailHub\bootstrap.json` 解析；零内置游戏数据。
   - 写 `<dataRoot>/user/inventory.json` 必须做**前向无损合并**（保留未知顶层键及 `stamina` 扩展字段，`powerMax: 300`），禁止整块白名单覆盖；跨模块刷取计划读写对齐 `user/farm_plan.json`（`starrail-farm-plan-v1`）。
   - `--uac-admin` 模式下的本地写/执行 POST 接口必须绑定 `127.0.0.1`、校验本机 `Host`/`Origin`（放行自身与 `127.0.0.1:8730`）、强制 `Content-Type: application/json` 并校验同源会话令牌。
-  - 写三月七小助手 `config.yaml` 必须先检查忙碌/GUI 占用态、保留注释、备份+校验+同目录原子替换，并在启动失败时自动恢复。
-  - Windows 路径交互与子进程输出必须正确处理中文路径（PowerShell 调用采用 UTF-16LE `-EncodedCommand` + UTF-8 stdout，严禁 GBK/UTF-8 混用乱码）。
+  - 写三月七小助手 `config.yaml` 必须先检查忙碌/GUI 占用态、保留注释、备份+校验+同目录原子替换，并在启动失败时自动恢复；Windows 中文路径交互采用 UTF-16LE `-EncodedCommand` + UTF-8 stdout。
+  - 入口统一支持 `--no-gui`、`--port <PORT>`、`--smoke-test` 与 `GET /api/status` 探活；遇端口占用须复用已有实例或顺延端口防闪退，退出注销 `services.json`，运行日志轮转写入 `<dataRoot>/logs/runner.log`（≤ 2 MB）。
   - 被 Toolbox 以 `--no-gui` + iframe 内嵌运行时，**不得强依赖 `window.pywebview`**。
-- **界面大改与发版同步硬约束**：
+- **独立运行闭环、可视化下载进度与 §8.6 视觉美学红线**：
+  - 支持 3 步星轨居中缺库引导与按 `requires`（`core-meta`、`icons-common`）零重依赖自拉底库（增量合并 `manifest.json`）；本体更新优先拉取 `*-app-patch.zip` 校验并支持失败回滚（`html.sr-embedded` 内嵌态避让由 Toolbox 统一更新）。
+  - 所有下载/更新操作必须在 Web UI 内提供可视化进度条（阶段、百分比、已下载/总大小、速率、镜像源、取消/重试，`tabular-nums` 防抖动），**严禁弹出命令行黑窗或无反馈假死**。
+  - 体力/燃料等状态采用一体式毛玻璃轻胶囊按执行端分级展示（仅常驻精简开拓力胶囊 + 悬浮/点击展开后备/燃料/约可刷本数，不展示星琼）；**严禁使用系统彩色 Emoji（⚡🔋💎 等）充当 UI 图标**，优先使用 `StarRailCore` 底库原版游戏图标（`16~18px`），无素材时统一回退 `16×16` 单色线性星轨金/灰 SVG；更新面板保持极简双卡片且不得在 WebView2 中用 `<a target="_blank">` 触发更新。
+- **界面大改、零隐私泄露与 §9.4 收口发版闭环**：
   - 凡 UI 布局、视觉风格或核心交互发生大改，**发版前必须同步重截 `docs/screenshots/`（推荐 `.webp`/`.png`、单图 ≤ 500 KB、隐藏 UID 与真实路径）并更新 `README.md` 对应描述**。
-  - `README.md` 遵循 `CONTRACT.md` §9 统一风格（以 `StarRailMagicData` 居中 Hero 为蓝本）：居中 Hero 区（`84px` `app.svg` + `# ✦ 模块名` + `style=flat-square` 星轨徽章 + 锚点导航）、`## 1.`~`## 6.` 章节骨架、截图区、Mermaid 生态图与 4 列生态互联表（含 `CONTRACT.md` 外链）。
-- **零隐私泄露与发版体检**：
+  - `README.md` 遵循 `CONTRACT.md` §9 统一风格（居中 Hero 区 + `## 1.`~`## 6.` 章节骨架 + Mermaid 生态图 + 4 列生态互联表含 `CONTRACT.md` 外链）。
   - 严禁在代码、README、截图或 Release 中暴露本机用户名、个人目录、游戏 UID 或私网代理。
-  - 提交与发版前必须通过 `pytest -q` 与 `python ../StarRailCore/scripts/check_repo_contract.py . --strict`。
+  - 凡完成面向用户的整改/发版任务，须一次性走完「`pytest -q` + `--smoke-test` + `check_repo_contract.py . --strict` → 递增版本号与重新打包 `dist/` → `git commit` & `push` → 打 Tag 同步 GitHub Release 资产」闭环，严禁只改本地却漏推漏发。
