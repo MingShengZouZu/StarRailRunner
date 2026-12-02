@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""StarRailRunner 打包脚本（严格遵循 CONTRACT.md v2.3 §7.1 与根目录布局规范）。
+"""StarRailRunner 打包脚本（严格遵循 CONTRACT.md v2.3.3 §7.1 与根目录布局规范）。
 
 产物布局：
 - 项目根目录直接落盘：StarRailRunner.exe + StarRailRunner.exe.config + _internal/
