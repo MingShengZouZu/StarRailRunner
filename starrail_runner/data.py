@@ -19,17 +19,38 @@ KIND2TYPE: dict[str, str] = {
 DOMAIN_TYPE_MAP: dict[str, str] = {
     "calyx_gold": "拟造花萼（金）",
     "calyx_golden": "拟造花萼（金）",
+    "calyx-exp": "拟造花萼（金）",
+    "calyx_exp": "拟造花萼（金）",
+    "calyx-exp-char": "拟造花萼（金）",
+    "calyx_golden_exp": "拟造花萼（金）",
+    "calyx-exp-lc": "拟造花萼（金）",
+    "calyx_golden_lc": "拟造花萼（金）",
+    "calyx-credits": "拟造花萼（金）",
+    "calyx_golden_credits": "拟造花萼（金）",
+    "calyx": "拟造花萼（赤）",
     "calyx_crimson": "拟造花萼（赤）",
     "calyx_red": "拟造花萼（赤）",
+    "calyx-trace": "拟造花萼（赤）",
+    "calyx_trace": "拟造花萼（赤）",
     "stagnant": "凝滞虚影",
     "stagnant_shadow": "凝滞虚影",
+    "stagnant-shadow": "凝滞虚影",
     "echo": "历战余响",
     "echo_of_war": "历战余响",
+    "echo-of-war": "历战余响",
     "cavern": "侵蚀隧洞",
     "cavern_of_corrosion": "侵蚀隧洞",
+    "cavern-of-corrosion": "侵蚀隧洞",
     "ornament": "饰品提取",
     "planar_ornament": "饰品提取",
+    "planar-ornament": "饰品提取",
 }
+
+GOLDEN_CALYX_DEFAULT: list[dict[str, str]] = [
+    {"name": "回忆之蕾", "desc": "角色经验"},
+    {"name": "以太之蕾", "desc": "光锥经验"},
+    {"name": "藏珍之蕾", "desc": "信用点"},
+]
 
 
 class DataStore:
@@ -108,10 +129,16 @@ class DataStore:
                 for inst_name, mats in entries.items():
                     for mat in mats or []:
                         mat2inst.setdefault(mat, []).append((kind, inst_name))
+            valid: dict[str, set[str]] = {}
+            for t, v in names.items():
+                if isinstance(v, list):
+                    valid[t] = {str(x) for x in v if x and str(x) != "无"}
+                elif isinstance(v, dict):
+                    valid[t] = {str(k) for k in v.keys() if k and str(k) != "无"}
             self._aux = {
                 "available": True,
                 "mat2inst": mat2inst,
-                "valid": {t: set(v) for t, v in names.items() if isinstance(v, list)},
+                "valid": valid,
                 "drops": drops,
                 "names": names,
             }
@@ -172,6 +199,75 @@ class DataStore:
                 if not aux["valid"] or place in aux["valid"].get(t, ()):
                     return t, place
         return None
+
+    def resolve_material_name(self, mat_name: str) -> tuple[str, str] | None:
+        """材料中文名 → (副本类型, 副本名称)，兼容未传 itemId 的共享计划条目。"""
+        clean = str(mat_name or "").strip()
+        if not clean:
+            return None
+        aux = self.load_aux()
+        hit = aux["mat2inst"].get(clean)
+        if hit:
+            t, n = hit[0]
+            if not aux["valid"] or n in aux["valid"].get(t, ()):
+                return t, n
+        d = self.load_core()
+        for iid, it in d.get("items", {}).items():
+            if it.get("name") == clean:
+                res = self.resolve_item(iid)
+                if res:
+                    return res
+        return None
+
+    def instance_catalog(self) -> dict[str, list[dict[str, str]]]:
+        """返回按 6 大副本类型分组的可选副本列表（供手动添加副本使用）。"""
+        types_order = (
+            "拟造花萼（金）",
+            "拟造花萼（赤）",
+            "凝滞虚影",
+            "侵蚀隧洞",
+            "饰品提取",
+            "历战余响",
+        )
+        aux = self.load_aux()
+        names = aux.get("names") or {}
+        if aux.get("available") and isinstance(names, dict):
+            out: dict[str, list[dict[str, str]]] = {}
+            for kind in types_order:
+                raw = names.get(kind)
+                entries: list[dict[str, str]] = []
+                if isinstance(raw, dict):
+                    for k, desc in raw.items():
+                        ks = str(k).strip()
+                        if not ks or ks == "无":
+                            continue
+                        entries.append({"name": ks, "desc": str(desc or "").strip()})
+                elif isinstance(raw, list):
+                    for k in raw:
+                        ks = str(k).strip()
+                        if not ks or ks == "无":
+                            continue
+                        entries.append({"name": ks, "desc": ""})
+                out[kind] = entries
+            if any(out.values()):
+                return out
+
+        # 未安装小助手时从 StarRailCore data.json 聚合兜底
+        out = {kind: [] for kind in types_order}
+        out["拟造花萼（金）"] = list(GOLDEN_CALYX_DEFAULT)
+        seen: dict[str, set[str]] = {k: {e["name"] for e in v} for k, v in out.items()}
+        try:
+            d = self.load_core()
+        except Exception:
+            return out
+        for it in (d.get("items") or {}).values():
+            for src in it.get("sources") or []:
+                t = KIND2TYPE.get(src.get("kind", ""))
+                place = str(src.get("place") or "").strip()
+                if t in out and place and place not in seen[t]:
+                    seen[t].add(place)
+                    out[t].append({"name": place, "desc": str(it.get("name") or "")})
+        return out
 
     def is_valid_instance(self, kind: str, name: str) -> bool:
         aux = self.load_aux()

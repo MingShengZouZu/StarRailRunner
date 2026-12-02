@@ -209,3 +209,96 @@ def test_embedded_mode_blocks_in_place_update_and_open_url_validates():
     for forbidden_emoji in ("⚡", "🔋", "💎", "🔥", "✨", "⭐"):
         assert forbidden_emoji not in html_no_comments
         assert forbidden_emoji not in js
+
+    css = Path("web/style.css").read_text(encoding="utf-8")
+    assert "[hidden]" in css and "display: none !important" in css
+    assert 'id="quickPlanModal"' in html
+    assert 'id="btnAddInstance"' in html
+
+
+def test_farm_plan_parses_starrail_calc_schema_cleanly():
+    from starrail_runner import data as data_mod, plan as plan_mod
+
+    class _FakeStore(data_mod.DataStore):
+        def load_core(self):
+            return {
+                "items": {
+                    "110131": {
+                        "name": "灵感之钥",
+                        "sources": [{"kind": "calyx", "place": "铆钉镇"}],
+                    },
+                    "110402": {
+                        "name": "恒温晶壳",
+                        "sources": [{"kind": "stagnant", "place": "铁卫禁区"}],
+                    },
+                }
+            }
+
+        def load_aux(self):
+            return {
+                "available": True,
+                "mat2inst": {
+                    "灵感之钥": [("拟造花萼（赤）", "铆钉镇")],
+                    "恒温晶壳": [("凝滞虚影", "炎华之形")],
+                },
+                "valid": {
+                    "拟造花萼（金）": {"回忆之蕾", "以太之蕾", "藏珍之蕾"},
+                    "拟造花萼（赤）": {"铆钉镇"},
+                    "凝滞虚影": {"炎华之形"},
+                },
+                "drops": {},
+                "names": {},
+            }
+
+    shared = {
+        "schema": "starrail-farm-plan-v1",
+        "rev": 2,
+        "source": "calc",
+        "rows": [
+            {
+                "domainType": "calyx-exp",
+                "domainId": "exp:character",
+                "label": "角色经验（回忆之蕾）",
+                "source": "",
+                "itemId": "",
+                "runs": 100,
+                "priority": 1,
+            },
+            {
+                "domainType": "calyx_golden_credits",
+                "domainId": "credits",
+                "label": "信用点（藏珍之蕾）",
+                "source": "",
+                "itemId": "",
+                "runs": 196,
+                "priority": 2,
+            },
+            {
+                "domainType": "calyx_crimson",
+                "domainId": "calyx:11013",
+                "label": "智识系列（拟造花萼）",
+                "source": "拟造花萼 · 铆钉镇",
+                "itemId": "110131",
+                "runs": 291,
+                "priority": 3,
+            },
+            {
+                "domainType": "stagnant_shadow",
+                "domainId": "stagnant:110402",
+                "label": "恒温晶壳",
+                "source": "凝滞虚影 · 铁卫禁区",
+                "itemId": "",
+                "runs": 11,
+                "priority": 4,
+            },
+        ],
+    }
+
+    p = plan_mod.plan_from_shared_farm_plan(shared, store=_FakeStore())
+    assert p.skipped == []
+    assert [(r.type, r.name, r.times) for r in p.rows] == [
+        ("拟造花萼（金）", "回忆之蕾", 100),
+        ("拟造花萼（金）", "藏珍之蕾", 196),
+        ("拟造花萼（赤）", "铆钉镇", 291),
+        ("凝滞虚影", "炎华之形", 11),
+    ]

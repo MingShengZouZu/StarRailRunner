@@ -8,10 +8,20 @@
 
   const TOKEN = (document.querySelector('meta[name="sr-token"]') || {}).content || '';
   const COUNT_KEYS = ['拟造花萼（金）', '拟造花萼（赤）', '凝滞虚影', '侵蚀隧洞', '饰品提取', '历战余响'];
+  const STAMINA_EACH = {
+    '拟造花萼（金）': 10,
+    '拟造花萼（赤）': 10,
+    '凝滞虚影': 30,
+    '侵蚀隧洞': 40,
+    '饰品提取': 40,
+    '历战余响': 30,
+  };
 
   const state = {
     characters: [],
     cones: [],
+    instances: {},
+    farmPlanMeta: null,
     rows: [],
     m7a: { exe_exists: false, busy: false },
     coreReady: false,
@@ -229,7 +239,7 @@
     };
   }
 
-  // ---------------- 角色 / 光锥渲染 ----------------
+  // ---------------- 角色 / 光锥 & 手动副本目录渲染 ----------------
   function renderCatalog() {
     $('#characterList').innerHTML = state.characters
       .map((c) => `<option value="${esc(c.name)}">${'★'.repeat(c.rarity || 4)} ${esc(c.element)} · ${esc(c.path)}</option>`)
@@ -237,6 +247,35 @@
     $('#coneSelect').innerHTML = '<option value="">不使用光锥</option>' + state.cones
       .map((c) => `<option value="${esc(c.name)}">${'★'.repeat(c.rarity || 4)} ${esc(c.name)}</option>`)
       .join('');
+  }
+
+  function renderInstanceSelector() {
+    const typeSel = $('#addTypeSelect');
+    if (!typeSel) return;
+    const prevType = typeSel.value;
+    const availableTypes = COUNT_KEYS.filter((k) => (state.instances[k] || []).length > 0);
+    const list = availableTypes.length ? availableTypes : COUNT_KEYS;
+    typeSel.innerHTML = list.map((k) => `<option value="${esc(k)}">${esc(k)}</option>`).join('');
+    if (prevType && list.includes(prevType)) {
+      typeSel.value = prevType;
+    }
+    syncInstanceNameOptions();
+  }
+
+  function syncInstanceNameOptions() {
+    const typeSel = $('#addTypeSelect');
+    const nameSel = $('#addNameSelect');
+    if (!typeSel || !nameSel) return;
+    const kind = typeSel.value;
+    const items = state.instances[kind] || [];
+    if (!items.length) {
+      nameSel.innerHTML = '<option value="">暂无可选副本（请先配置小助手或底库）</option>';
+      return;
+    }
+    nameSel.innerHTML = items.map((it) => {
+      const label = it.desc ? `${it.name} · ${it.desc}` : it.name;
+      return `<option value="${esc(it.name)}">${esc(label)}</option>`;
+    }).join('');
   }
 
   function syncCharacterPreview() {
@@ -272,7 +311,7 @@
   function renderPlanRows() {
     const tbody = $('#planBody');
     if (!state.rows.length) {
-      tbody.innerHTML = '<tr class="empty-row"><td colspan="7">暂无需要刷取的副本条目。</td></tr>';
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="8">点击左侧「同步计算器计划」读取 <code>StarRailCalc</code> 队列，或手动添加需要刷取的副本。</td></tr>';
       updateSummary();
       return;
     }
@@ -282,7 +321,7 @@
     state.rows.forEach((r, idx) => {
       if (r.group && r.group !== lastGroup) {
         lastGroup = r.group;
-        html += `<tr class="group-row"><td colspan="7">${esc(r.group)}</td></tr>`;
+        html += `<tr class="group-row"><td colspan="8">${esc(r.group)}</td></tr>`;
       }
       const matsHtml = (r.mats || []).map((m) => {
         const icon = m.icon ? `<img src="${esc(m.icon)}" alt="" loading="lazy" onerror="this.style.display='none'">` : '';
@@ -298,6 +337,7 @@
         <td class="num">${st}</td>
         <td><div class="mat-list">${matsHtml}</div></td>
         <td class="muted">${esc(r.note || '')}</td>
+        <td class="col-act"><button type="button" class="row-del-btn" data-del-idx="${idx}" title="移除该条" aria-label="移除该条">&times;</button></td>
       </tr>`;
     });
     tbody.innerHTML = html;
@@ -319,6 +359,14 @@
         const stCell = inp.closest('tr').children[4];
         stCell.textContent = String(v * (state.rows[i].each || 40));
         updateSummary();
+      };
+    });
+
+    tbody.querySelectorAll('.row-del-btn').forEach((btn) => {
+      btn.onclick = () => {
+        const i = Number(btn.dataset.delIdx);
+        state.rows.splice(i, 1);
+        renderPlanRows();
       };
     });
 
@@ -356,6 +404,48 @@
     renderPlanRows();
   }
 
+  function renderSharedPlanMeta(fp) {
+    state.farmPlanMeta = fp || null;
+    const statusEl = $('#sharedPlanStatus');
+    const timeEl = $('#sharedPlanTime');
+    const btn = $('#btnImportFarmPlan');
+    if (!statusEl || !btn) return;
+    if (fp && fp.rowCount > 0) {
+      const src = fp.source === 'calc' ? 'StarRailCalc' : (fp.source || '共享计划');
+      statusEl.textContent = `${src} · ${fp.rowCount} 项待刷`;
+      if (timeEl) timeEl.textContent = fp.updatedAt ? formatScanTime(fp.updatedAt) : '已就绪';
+      btn.textContent = `同步计算器计划 (${fp.rowCount})`;
+      btn.disabled = false;
+    } else {
+      statusEl.textContent = '暂无共享刷取计划';
+      if (timeEl) timeEl.textContent = '可在计算器中同步';
+      btn.textContent = '同步计算器计划';
+      btn.disabled = false;
+    }
+  }
+
+  async function importFarmPlan(silent = false) {
+    try {
+      const res = await apiGet('/api/farm-plan');
+      if (res.empty) {
+        if (!silent) showToast('共享计划文件为空，可先在 StarRailCalc 中点击「同步刷本计划」');
+        return false;
+      }
+      applyPlanPayload(res);
+      if (res.shared) {
+        renderSharedPlanMeta({
+          ...res.shared,
+          rowCount: (res.rows || []).length,
+        });
+      }
+      if (!silent) showToast(`已同步共享刷取计划（${(res.rows || []).length} 项）`);
+      return true;
+    } catch (err) {
+      if (!silent) showToast(`同步失败：${err.message}`);
+      return false;
+    }
+  }
+
   // ---------------- 初始化（首屏非阻塞） ----------------
   async function loadOptions() {
     try {
@@ -365,19 +455,14 @@
       state.coreReady = Boolean(opt.core && opt.core.ready);
       state.characters = opt.characters || [];
       state.cones = opt.cones || [];
+      state.instances = opt.instances || {};
 
       renderCatalog();
+      renderInstanceSelector();
       renderStatus(opt.m7a);
       renderSettings(opt.settings);
       renderStamina(opt.inventory);
-
-      const fpBtn = $('#btnImportFarmPlan');
-      if (opt.farmPlan && opt.farmPlan.rowCount > 0) {
-        fpBtn.hidden = false;
-        fpBtn.textContent = `导入共享计划 (${opt.farmPlan.rowCount})`;
-      } else {
-        fpBtn.hidden = true;
-      }
+      renderSharedPlanMeta(opt.farmPlan);
 
       if (!state.coreReady) {
         $('#guideCard').hidden = false;
@@ -485,6 +570,40 @@
   // ---------------- 事件绑定 ----------------
   $('#characterInput').addEventListener('input', syncCharacterPreview);
   $('#coneSelect').addEventListener('change', syncConePreview);
+  $('#addTypeSelect').addEventListener('change', syncInstanceNameOptions);
+
+  $('#btnOpenQuickPlan').onclick = () => { $('#quickPlanModal').hidden = false; };
+  $('#btnCloseQuickPlan').onclick = () => { $('#quickPlanModal').hidden = true; };
+  $('#quickPlanModal').onclick = (e) => { if (e.target === $('#quickPlanModal')) $('#quickPlanModal').hidden = true; };
+
+  $('#btnAddInstance').onclick = () => {
+    const type = $('#addTypeSelect').value;
+    const name = $('#addNameSelect').value;
+    const times = Math.max(1, Math.min(999, parseInt($('#addTimesInput').value, 10) || 0));
+    if (!type || !name) { showToast('请选择有效的副本类型与名称'); return; }
+    const existing = state.rows.find((r) => r.type === type && r.name === name);
+    if (existing) {
+      existing.times = Math.min(999, (existing.times || 0) + times);
+      existing.pick = true;
+    } else {
+      state.rows.push({
+        id: Date.now(),
+        type,
+        name,
+        times,
+        each: STAMINA_EACH[type] || 40,
+        note: '手动添加',
+        group: '手动添加',
+        pick: true,
+        mats: [],
+      });
+    }
+    if (!$('#planSubtitle').textContent) {
+      $('#planSubtitle').textContent = '自定义执行清单';
+    }
+    renderPlanRows();
+    showToast(`已添加 ${type} · ${name} ×${times}`);
+  };
 
   $('#btnBuildPlan').onclick = async () => {
     const character = $('#characterInput').value.trim();
@@ -500,22 +619,14 @@
         use_inventory: $('#useInvToggle').checked,
       });
       applyPlanPayload(res);
+      $('#quickPlanModal').hidden = true;
       showToast(`已生成 ${res.character} 的刷取计划`);
     } catch (err) {
       showToast(`生成计划失败：${err.message}`);
     }
   };
 
-  $('#btnImportFarmPlan').onclick = async () => {
-    try {
-      const res = await apiGet('/api/farm-plan');
-      if (res.empty) { showToast('共享计划文件为空'); return; }
-      applyPlanPayload(res);
-      showToast('已导入 StarRailCalc 共享刷取计划');
-    } catch (err) {
-      showToast(`导入失败：${err.message}`);
-    }
-  };
+  $('#btnImportFarmPlan').onclick = () => importFarmPlan(false);
 
   $('#btnSaveShared').onclick = async () => {
     const picked = state.rows.filter((r) => r.pick && r.times > 0);
@@ -529,6 +640,7 @@
         note: r.note || '',
       }));
       await apiPost('/api/farm-plan', { rows });
+      renderSharedPlanMeta({ source: 'runner', rowCount: rows.length, updatedAt: new Date().toISOString() });
       showToast('已保存到 <dataRoot>/user/farm_plan.json');
     } catch (err) {
       showToast(`保存失败：${err.message}`);
@@ -537,8 +649,10 @@
 
   $('#btnPickAll').onclick = () => { state.rows.forEach((r) => { r.pick = true; }); renderPlanRows(); };
   $('#btnPickNone').onclick = () => { state.rows.forEach((r) => { r.pick = false; }); renderPlanRows(); };
-  $('#btnClearRelic').onclick = () => {
-    state.rows = state.rows.filter((r) => r.group !== '遗器');
+  $('#btnClearRows').onclick = () => {
+    state.rows = [];
+    $('#planSubtitle').textContent = '';
+    $('#skippedBox').hidden = true;
     renderPlanRows();
   };
   $('#btnToggleYaml').onclick = () => {
@@ -968,28 +1082,38 @@
 
   function checkAppUpdateAsync() {
     const embedded = document.documentElement.classList.contains('sr-embedded');
+    const topPill = $('#topUpdatePill');
+    const embPill = $('#embUpdatePill');
     return apiGet('/api/hub/check-update').then((res) => {
       if (res) latestUpdateInfo = res;
-      if (!res || !res.ok || !res.hasUpdate) return res;
+      if (!res || !res.ok || !res.hasUpdate) {
+        if (topPill) topPill.hidden = true;
+        if (embPill) embPill.hidden = true;
+        return res;
+      }
       if (embedded) {
-        const embPill = $('#embUpdatePill');
+        if (topPill) topPill.hidden = true;
         if (embPill) {
           embPill.hidden = false;
           $('#embUpdateText').textContent = `v${res.latestVersion} · Toolbox 统一更新`;
         }
       } else {
-        const pill = $('#topUpdatePill');
-        if (pill) {
-          pill.hidden = false;
+        if (embPill) embPill.hidden = true;
+        if (topPill) {
+          topPill.hidden = false;
           $('#topUpdateText').textContent = `发现新版 v${res.latestVersion}`;
         }
       }
       return res;
-    }).catch(() => null);
+    }).catch(() => {
+      if (topPill) topPill.hidden = true;
+      if (embPill) embPill.hidden = true;
+      return null;
+    });
   }
 
-  // 首屏立即异步加载，不阻塞渲染 (§4.3)；支持 ?char=&cone=&auto=1 跨模块直达
-  loadOptions().then(() => {
+  // 首屏立即异步加载，不阻塞渲染 (§4.3)；支持 ?char=&cone=&auto=1 跨模块直达，否则自动同步 Calc 共享计划
+  loadOptions().then(async () => {
     setTimeout(checkAppUpdateAsync, 1200);
     const qs = new URLSearchParams(location.search);
     const qChar = qs.get('char');
@@ -1003,7 +1127,11 @@
       }
       if (qs.get('auto') === '1') {
         $('#btnBuildPlan').click();
+      } else {
+        $('#quickPlanModal').hidden = false;
       }
+    } else if (state.coreReady && state.farmPlanMeta && state.farmPlanMeta.rowCount > 0 && !state.rows.length) {
+      await importFarmPlan(true);
     }
   });
 })();

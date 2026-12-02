@@ -243,6 +243,71 @@ def build_plan(
     )
 
 
+def _resolve_golden_calyx(
+    dt: str,
+    did: str,
+    label: str,
+    name: str,
+) -> tuple[str, str] | None:
+    """识别拟造花萼（金）的 3 个固定副本（回忆之蕾 / 以太之蕾 / 藏珍之蕾）。"""
+    dl = did.lower()
+    if name in ("回忆之蕾", "以太之蕾", "藏珍之蕾"):
+        default_mat = {"回忆之蕾": "漫游指南", "以太之蕾": "提纯以太", "藏珍之蕾": "信用点"}[name]
+        return name, default_mat
+    if (
+        dt in ("calyx_golden_credits", "calyx-credits")
+        or dl == "credits"
+        or "信用点" in label
+        or "藏珍之蕾" in label
+    ):
+        return "藏珍之蕾", "信用点"
+    if (
+        dt in ("calyx_golden_lc", "calyx-exp-lc")
+        or dl in ("exp:lc", "exp:lightcone", "exp:cone")
+        or "光锥经验" in label
+        or "武器经验" in label
+        or "以太之蕾" in label
+    ):
+        return "以太之蕾", "提纯以太"
+    if (
+        dt in ("calyx-exp", "calyx_exp", "calyx-exp-char", "calyx_golden_exp")
+        or dl in ("exp:character", "exp:char")
+        or "角色经验" in label
+        or "回忆之蕾" in label
+    ):
+        return "回忆之蕾", "漫游指南"
+    return None
+
+
+def _extract_item_id_from_domain_id(did: str, items: dict[str, Any]) -> str:
+    """从 StarRailCalc 的 domainId（如 stagnant:110402 / calyx:11013）提取 itemId。"""
+    if ":" not in did:
+        return ""
+    _, tail = did.split(":", 1)
+    tail = tail.strip()
+    if not tail.isdigit():
+        return ""
+    if tail in items:
+        return tail
+    # 行迹系列前缀（如 11013 -> 110131 / 110132 / 110133）
+    for suffix in ("1", "2", "3"):
+        cand = f"{tail}{suffix}"
+        if cand in items:
+            return cand
+    return ""
+
+
+def _extract_place_from_source(source: str) -> str:
+    if not source:
+        return ""
+    for sep in ("·", "・", "-", ":"):
+        if sep in source:
+            right = source.rsplit(sep, 1)[-1].strip()
+            if right:
+                return right
+    return ""
+
+
 def plan_from_shared_farm_plan(
     shared: dict[str, Any],
     store: data_mod.DataStore | None = None,
@@ -266,35 +331,67 @@ def plan_from_shared_farm_plan(
         if runs <= 0:
             continue
 
+        dt = str(entry.get("domainType") or "").strip().lower()
+        did = str(entry.get("domainId") or "").strip()
+        label = str(entry.get("label") or "").strip()
+        source = str(entry.get("source") or "").strip()
         item_id = str(entry.get("itemId") or "").strip()
         kind = str(entry.get("type") or "").strip()
-        name = str(entry.get("name") or "").strip()
+        name = str(entry.get("name") or entry.get("domainName") or "").strip()
 
         if not kind:
-            dt = str(entry.get("domainType") or "").strip().lower()
             kind = data_mod.DOMAIN_TYPE_MAP.get(dt, "")
+        if not kind and ":" in did:
+            prefix = did.split(":", 1)[0].strip().lower()
+            kind = data_mod.DOMAIN_TYPE_MAP.get(prefix, "")
 
         mat_label = ""
-        if item_id:
-            it = items.get(item_id)
-            if it:
-                mat_label = it.get("name", item_id)
-            if not (kind and name):
-                hit = st.resolve_item(item_id)
+
+        # 1. 拟造花萼（金）固定映射（角色经验 / 光锥经验 / 信用点）
+        gold_hit = _resolve_golden_calyx(dt, did, label, name)
+        if gold_hit and (not kind or kind == "拟造花萼（金）"):
+            kind = "拟造花萼（金）"
+            name, mat_label = gold_hit
+        else:
+            # 2. 若 itemId 缺失，尝试从 domainId 提取（如 stagnant:110402 / calyx:11013）
+            if not item_id and did:
+                item_id = _extract_item_id_from_domain_id(did, items)
+
+            # 3. 优先通过 itemId 解析小助手真实副本名
+            if item_id:
+                it = items.get(item_id)
+                if it:
+                    mat_label = it.get("name", item_id)
+                if not (kind and name):
+                    hit = st.resolve_item(item_id)
+                    if hit:
+                        kind, name = hit
+
+            # 4. 其次通过材料中文名（label）反查小助手掉落表
+            if not (kind and name) and label:
+                base_label = label.split("（", 1)[0].split("(", 1)[0].strip()
+                hit = st.resolve_material_name(base_label)
                 if hit:
                     kind, name = hit
+                    if not mat_label:
+                        mat_label = base_label
 
-        if not name:
-            name = str(entry.get("domainName") or entry.get("domainId") or "").strip()
+            # 5. 最后尝试从 source（如 "凝滞虚影 · 铁卫禁区"）提取副本名
+            if kind and not name and source:
+                place = _extract_place_from_source(source)
+                if place and st.is_valid_instance(kind, place):
+                    name = place
 
         if kind and name:
-            mats = [(mat_label or name, 0)]
+            display_mat = mat_label or label or name
+            mats = [(display_mat, 0)]
             r = _add(rows, kind, name, mats, "跨模块导入")
             r.times += runs
             if entry.get("note"):
                 r.note = str(entry["note"])
         else:
-            skipped.append(f"无法解析条目：{entry.get('itemId') or entry.get('domainId') or '未知'}（{runs} 次）")
+            hint_id = label or item_id or did or "未知"
+            skipped.append(f"无法解析条目：{hint_id}（{runs} 次）")
 
     src = str(shared.get("source") or "calc")
     return Plan(

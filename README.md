@@ -22,7 +22,7 @@
 
 ![StarRailRunner 主界面：星穹黑金无边框桌面端](docs/screenshots/main.png)
 
-> 遵循 **StarRailHub Design System v1（星穹黑金智库）** 与 [CONTRACT.md v2.5.1](https://github.com/MingShengZouZu/StarRailCore/blob/main/docs/CONTRACT.md)，采用深空黑金暗色无边框桌面端与等宽数字排版，支持独立运行与 `StarRailToolbox` 多标签页无感内嵌。
+> 遵循 **StarRailHub Design System v1（星穹黑金智库）** 与 [CONTRACT.md v2.5.4](https://github.com/MingShengZouZu/StarRailCore/blob/main/docs/CONTRACT.md)，采用深空黑金暗色无边框桌面端与等宽数字排版，支持独立运行与 `StarRailToolbox` 多标签页无感内嵌。
 
 ---
 
@@ -61,7 +61,7 @@ flowchart TB
 ## 3. 核心功能与解耦边界
 
 - **零内置游戏数据**：直接消费 `<dataRoot>/data/` 中的 `StarRailCore` 底库（`core-meta` + `icons-common`），缺底库时展示引导页与目录切换，不白屏、不崩溃。
-- **跨模块无缝联动**：可直接导入 `<dataRoot>/user/farm_plan.json`（由 `StarRailCalc` 产出），并可选按 `<dataRoot>/user/inventory.json` 扣减背包已有材料、展示当前开拓力（上限 `300`）。
+- **跨模块无缝联动与纯粹执行器定位**：启动自动同步 `<dataRoot>/user/farm_plan.json`（完整兼容 `StarRailCalc` 产出的金/赤花萼、凝滞虚影、历战余响等全部条目并精准映射至小助手副本白名单），支持按 6 大副本类型手动增删调整队列；独立场景下仍保留「单角色排本」折叠弹窗作为快速兜底，并展示来自 `<dataRoot>/user/inventory.json` 的当前开拓力（上限 `300`）。
 - **安全可恢复的小助手配置写入**：自动探测三月七小助手目录（完整兼容中文路径）；写 `config.yaml` 前强制检查小助手忙碌/GUI 占用态，保留原文件注释，先备份、校验再经同目录临时文件原子替换；若启动后立即异常退出则自动原子恢复旧配置。
 - **管理员权限安全基线**：仅绑定 `127.0.0.1:8734`，高危写/执行接口强制校验本机 `Host`、`Origin`（放行自身与 `StarRailToolbox` `:8730`）、`Content-Type: application/json` 与同源随机会话令牌。
 - **双模式运行与清晰边界**：专注刷本编排与外部小助手调度，不内置游戏素材、不做图鉴展示或 OCR 识别；支持独立无边框 `pywebview` 窗口与 `--no-gui` + `?embedded=1` 内嵌模式（内嵌态不依赖 `window.pywebview`）。
@@ -86,7 +86,6 @@ flowchart TB
 ```text
 StarRailRunner/
 ├── module.json                  # StarRailToolbox 模块清单 (id: runner, port: 8734)
-├── AGENTS.md                    # 仓库开发铁律与生态规范门禁
 ├── pyproject.toml               # Python 项目与测试配置
 ├── scripts/                     # 启动脚本 (runner_app.py)、打包脚本 (build.py) 与依赖清单
 ├── starrail_runner/             # 轻 Hub 协议、底库同步、领域计算、小助手适配器、安全 HTTP 服务

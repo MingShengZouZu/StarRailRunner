@@ -119,66 +119,50 @@
 
     <!-- 主工作台 -->
     <div class="workspace" id="workspace">
-      <!-- 左侧：培养目标 + 小助手高级选项 -->
+      <!-- 左侧：共享计划与队列添加 + 小助手选项 -->
       <aside class="side-col">
         <section class="card">
           <div class="card-head">
-            <h2>培养目标</h2>
-            <button type="button" class="btn-secondary btn-compact" id="btnImportFarmPlan" hidden title="从 <dataRoot>/user/farm_plan.json 导入">
-              导入共享计划
+            <h2>刷本队列来源</h2>
+            <button type="button" class="btn-secondary btn-compact" id="btnOpenQuickPlan" title="按单个角色/光锥快速估算刷取清单">
+              单角色排本…
             </button>
           </div>
 
-          <div class="field">
-            <label for="characterInput">角色</label>
-            <div class="avatar-input">
-              <img id="charAvatar" class="avatar empty" alt="">
-              <input id="characterInput" class="input" list="characterList" placeholder="输入或选择角色" autocomplete="off">
-              <datalist id="characterList"></datalist>
+          <div class="shared-plan-box">
+            <div class="shared-plan-meta">
+              <span class="shared-plan-title" id="sharedPlanStatus">检测共享计划中…</span>
+              <span class="muted num" id="sharedPlanTime">—</span>
             </div>
-            <div class="meta-chips" id="charMeta"></div>
+            <div class="shared-plan-actions">
+              <button type="button" class="btn-primary" id="btnImportFarmPlan" title="从 <dataRoot>/user/farm_plan.json 同步 StarRailCalc 刷取计划">
+                同步计算器计划
+              </button>
+            </div>
           </div>
+
+          <div class="section-divider"></div>
+          <h3 class="sub-section-title">手动添加副本</h3>
 
           <div class="field">
-            <label for="coneSelect">光锥（可选）</label>
-            <div class="avatar-input">
-              <img id="coneAvatar" class="avatar small empty" alt="">
-              <select id="coneSelect" class="input">
-                <option value="">不使用光锥</option>
-              </select>
+            <label for="addTypeSelect">副本类型</label>
+            <select id="addTypeSelect" class="input"></select>
+          </div>
+
+          <div class="field">
+            <label for="addNameSelect">副本名称</label>
+            <select id="addNameSelect" class="input"></select>
+          </div>
+
+          <div class="field">
+            <label for="addTimesInput">挑战次数</label>
+            <div class="add-row-inline">
+              <input id="addTimesInput" class="input num input-times" type="number" min="1" max="999" value="6">
+              <button type="button" class="btn-secondary" id="btnAddInstance">添加到清单</button>
             </div>
           </div>
 
-          <div class="field-grid-2">
-            <div class="field">
-              <label for="levelInput">角色目标等级</label>
-              <input id="levelInput" class="input num" type="number" min="1" max="80" value="80">
-            </div>
-            <div class="field">
-              <label for="coneLevelInput">光锥目标等级</label>
-              <input id="coneLevelInput" class="input num" type="number" min="1" max="80" value="80">
-            </div>
-          </div>
-
-          <div class="field-grid-2">
-            <div class="field">
-              <label for="relicTimesInput">遗器次数 / 套</label>
-              <input id="relicTimesInput" class="input num" type="number" min="0" max="999" step="5" value="0">
-            </div>
-            <div class="field switches-inline">
-              <label class="toggle">
-                <input id="tracesToggle" type="checkbox" checked>
-                <span>行迹按满级算</span>
-              </label>
-              <label class="toggle" title="按 <dataRoot>/user/inventory.json 扣减背包已有材料">
-                <input id="useInvToggle" type="checkbox">
-                <span>扣减背包库存</span>
-              </label>
-            </div>
-          </div>
-
-          <button type="button" class="btn-primary btn-block" id="btnBuildPlan">生成刷取计划</button>
-          <p class="hint" id="planHint">按每次挑战固定消耗估算开拓力；遗器无毕业终点，需手动填次数。</p>
+          <p class="hint">优先从 <code>StarRailCalc</code> 自动同步多角色计划，也可在此直接补刷遗器、饰品或花萼。</p>
         </section>
 
         <section class="card">
@@ -228,7 +212,7 @@
           <div class="toolbar">
             <button type="button" class="btn-secondary btn-compact" id="btnPickAll">全选</button>
             <button type="button" class="btn-secondary btn-compact" id="btnPickNone">全不选</button>
-            <button type="button" class="btn-secondary btn-compact" id="btnClearRelic">清除遗器</button>
+            <button type="button" class="btn-secondary btn-compact" id="btnClearRows">清空清单</button>
             <button type="button" class="btn-secondary btn-compact" id="btnSaveShared" title="保存当前勾选清单到 user/farm_plan.json">存为共享计划</button>
             <button type="button" class="btn-secondary btn-compact" id="btnToggleYaml">YAML</button>
           </div>
@@ -245,11 +229,12 @@
                 <th class="col-stamina">体力</th>
                 <th class="col-mats">材料</th>
                 <th class="col-note">备注</th>
+                <th class="col-act"></th>
               </tr>
             </thead>
             <tbody id="planBody">
               <tr class="empty-row">
-                <td colspan="7">在左侧选择角色后点击「生成刷取计划」，或直接导入 <code>StarRailCalc</code> 共享计划。</td>
+                <td colspan="8">点击左侧「同步计算器计划」读取 <code>StarRailCalc</code> 队列，或手动添加需要刷取的副本。</td>
               </tr>
             </tbody>
           </table>
@@ -272,6 +257,67 @@
       </section>
     </div>
   </main>
+
+  <!-- 快速单角色排本弹窗（折叠兜底：独立无 StarRailCalc 时可快速生成单角色计划） -->
+  <div class="modal-backdrop" id="quickPlanModal" hidden role="dialog" aria-modal="true" aria-label="单角色快速排本">
+    <div class="modal-card quick-plan-modal-card">
+      <div class="card-head">
+        <h2>单角色快速排本</h2>
+        <button type="button" class="btn-secondary btn-compact" id="btnCloseQuickPlan">关闭</button>
+      </div>
+
+      <div class="field">
+        <label for="characterInput">角色</label>
+        <div class="avatar-input">
+          <img id="charAvatar" class="avatar empty" alt="">
+          <input id="characterInput" class="input" list="characterList" placeholder="输入或选择角色" autocomplete="off">
+          <datalist id="characterList"></datalist>
+        </div>
+        <div class="meta-chips" id="charMeta"></div>
+      </div>
+
+      <div class="field">
+        <label for="coneSelect">光锥（可选）</label>
+        <div class="avatar-input">
+          <img id="coneAvatar" class="avatar small empty" alt="">
+          <select id="coneSelect" class="input">
+            <option value="">不使用光锥</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field-grid-2">
+        <div class="field">
+          <label for="levelInput">角色目标等级</label>
+          <input id="levelInput" class="input num" type="number" min="1" max="80" value="80">
+        </div>
+        <div class="field">
+          <label for="coneLevelInput">光锥目标等级</label>
+          <input id="coneLevelInput" class="input num" type="number" min="1" max="80" value="80">
+        </div>
+      </div>
+
+      <div class="field-grid-2">
+        <div class="field">
+          <label for="relicTimesInput">遗器次数 / 套</label>
+          <input id="relicTimesInput" class="input num" type="number" min="0" max="999" step="5" value="0">
+        </div>
+        <div class="field switches-inline">
+          <label class="toggle">
+            <input id="tracesToggle" type="checkbox" checked>
+            <span>行迹按满级算</span>
+          </label>
+          <label class="toggle" title="按 <dataRoot>/user/inventory.json 扣减背包已有材料">
+            <input id="useInvToggle" type="checkbox">
+            <span>扣减背包库存</span>
+          </label>
+        </div>
+      </div>
+
+      <button type="button" class="btn-primary btn-block" id="btnBuildPlan">生成并替换执行清单</button>
+      <p class="hint" id="planHint">适合单角色快速估算；多角色精确缺口建议在 <code>StarRailCalc</code> 中规划后自动同步。</p>
+    </div>
+  </div>
 
   <!-- 设置弹窗：小助手目录 + 生态共享目录 <dataRoot> -->
   <div class="modal-backdrop" id="settingsModal" hidden role="dialog" aria-modal="true" aria-label="环境与小助手设置">

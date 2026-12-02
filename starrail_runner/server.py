@@ -398,6 +398,7 @@ def create_server(
                 "auxAvailable": store.load_aux().get("available", False),
                 "characters": chars,
                 "cones": cones,
+                "instances": store.instance_catalog(),
                 "m7a": {
                     "dir": str(m7a_dir) if m7a_dir else "",
                     "exe_exists": bool(m7a_dir and (m7a_dir / "m7a.exe").is_file()),
