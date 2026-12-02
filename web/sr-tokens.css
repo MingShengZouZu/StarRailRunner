@@ -1,0 +1,55 @@
+/* ==========================================================================
+ * StarRailHub Design System v1 — 标准 CSS Token
+ * 对照上游源：MingShengZouZu/StarRailCore/docs/sr-tokens.css (CONTRACT.md v2.3 §8.1)
+ * ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* 1. 底色与层次（深空黑曜石系） */
+  --sr-bg: #080b14;
+  --sr-bg-2: #0e1320;
+  --sr-surface: rgba(15, 20, 33, 0.84);
+  --sr-surface-hi: rgba(22, 28, 46, 0.92);
+
+  /* 2. 描边与分割线（香槟金微光系） */
+  --sr-line: rgba(228, 195, 120, 0.16);
+  --sr-line-strong: rgba(228, 195, 120, 0.42);
+
+  /* 3. 文字层级 */
+  --sr-txt: #edf0f7;
+  --sr-txt-2: #c6cfdf;
+  --sr-dim: #8f9bb2;
+
+  /* 4. 品牌主色与辅助色 */
+  --sr-gold: #e4c378;
+  --sr-gold-hi: #f6e0a2;
+  --sr-gold-soft: rgba(228, 195, 120, 0.14);
+  --sr-tech: #6ea8fe;
+  --sr-tech-soft: rgba(110, 168, 254, 0.14);
+
+  /* 5. 语义状态色 */
+  --sr-ok: #34d399;
+  --sr-ok-soft: rgba(52, 211, 153, 0.14);
+  --sr-warn: #f5b95b;
+  --sr-warn-soft: rgba(245, 185, 91, 0.14);
+  --sr-danger: #ef6f7c;
+  --sr-danger-soft: rgba(239, 111, 124, 0.14);
+
+  /* 6. 稀有度色 */
+  --sr-r5: #e0b45c;
+  --sr-r4: #b07fe0;
+  --sr-r3: #5a9fd4;
+  --sr-r2: #6cbb8a;
+  --sr-r1: #8a8f99;
+
+  /* 7. 圆角与动效基准 */
+  --sr-radius: 12px;
+  --sr-radius-sm: 8px;
+  --sr-radius-pill: 999px;
+  --sr-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --sr-ease-std: cubic-bezier(0.4, 0, 0.2, 1);
+  --sr-dur-fast: 150ms;
+  --sr-dur-mid: 240ms;
+  --sr-dur-slow: 360ms;
+}

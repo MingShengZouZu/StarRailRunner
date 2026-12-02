@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StarRailRunner · 刷本执行器</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/app.svg">
+  <link rel="stylesheet" href="/sr-tokens.css">
+  <link rel="stylesheet" href="/style.css">
+  <script>
+    if (new URLSearchParams(location.search).get('embedded') === '1' || window.self !== window.top) {
+      document.documentElement.classList.add('sr-embedded');
+    }
+  </script>
+</head>
+<body>
+  <!-- 独立窗口顶栏：46px 紧凑型 (§8.3)，Toolbox 内嵌态自动隐藏 -->
+  <header class="topbar">
+    <div class="brand pywebview-drag-region">
+      <img class="brand-icon" src="/assets/app.svg" alt="" width="24" height="24">
+      <div class="brand-text">
+        <h1>StarRailRunner</h1>
+        <span class="brand-sub">刷本执行器</span>
+      </div>
+    </div>
+    <div class="topbar-drag pywebview-drag-region" aria-hidden="true"></div>
+    <div class="topbar-tools">
+      <span class="pill stamina-pill" id="topStaminaPill" hidden title="来自共享 user/inventory.json"></span>
+      <span class="pill status-pill" id="topStatusPill" title="三月七小助手状态">
+        <span class="dot" id="topStatusDot"></span>
+        <span id="topStatusText">正在检测…</span>
+      </span>
+      <button type="button" class="btn-secondary btn-compact" id="btnTopSettings" title="环境与小助手设置">设置</button>
+    </div>
+    <div class="win-controls" id="winControls" hidden>
+      <button type="button" class="win-btn" id="winMin" title="最小化" aria-label="最小化">&#x2212;</button>
+      <button type="button" class="win-btn" id="winMax" title="最大化 / 还原" aria-label="最大化或还原">&#x25A1;</button>
+      <button type="button" class="win-btn win-close" id="winClose" title="关闭" aria-label="关闭">&#x2715;</button>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <!-- 内嵌态紧凑子工具栏（仅 html.sr-embedded 显示，<=44px） -->
+    <div class="embedded-bar">
+      <div class="embedded-left">
+        <span class="pill status-pill" id="embStatusPill">
+          <span class="dot" id="embStatusDot"></span>
+          <span id="embStatusText">正在检测…</span>
+        </span>
+        <span class="pill stamina-pill" id="embStaminaPill" hidden></span>
+      </div>
+      <div class="embedded-right">
+        <button type="button" class="btn-secondary btn-compact" id="btnEmbSettings">环境与小助手设置</button>
+      </div>
+    </div>
+
+    <!-- 缺 core-meta / 首次引导卡片 (§4.1) -->
+    <section class="card guide-card" id="guideCard" hidden>
+      <div class="guide-head">
+        <span class="badge badge-warn">需要初始化共享底库</span>
+        <h2 id="guideTitle">未检测到 StarRailCore 基础数据</h2>
+      </div>
+      <p class="guide-desc" id="guideDesc">
+        StarRailRunner 零内置游戏数据，直接共享本机 <code>&lt;dataRoot&gt;/data/</code> 中的 <code>StarRailCore</code> 底库。
+        请通过 <strong>StarRailToolbox</strong> 同步 <code>core-meta</code> 与 <code>icons-common</code>，或在下方指定已有共享目录。
+      </p>
+      <div class="guide-path-row">
+        <input type="text" id="guideDataRoot" class="input mono" placeholder="例如 D:\StarRailHubData">
+        <button type="button" class="btn-secondary" id="btnGuidePick">选择目录…</button>
+        <button type="button" class="btn-primary" id="btnGuideSave">保存并重新加载</button>
+      </div>
+      <p class="hint" id="guideHint"></p>
+    </section>
+
+    <!-- 提示横幅 -->
+    <div class="banner" id="banner" hidden></div>
+
+    <!-- 主工作台 -->
+    <div class="workspace" id="workspace">
+      <!-- 左侧：培养目标 + 小助手高级选项 -->
+      <aside class="side-col">
+        <section class="card">
+          <div class="card-head">
+            <h2>培养目标</h2>
+            <button type="button" class="btn-secondary btn-compact" id="btnImportFarmPlan" hidden title="从 <dataRoot>/user/farm_plan.json 导入">
+              导入共享计划
+            </button>
+          </div>
+
+          <div class="field">
+            <label for="characterInput">角色</label>
+            <div class="avatar-input">
+              <img id="charAvatar" class="avatar empty" alt="">
+              <input id="characterInput" class="input" list="characterList" placeholder="输入或选择角色" autocomplete="off">
+              <datalist id="characterList"></datalist>
+            </div>
+            <div class="meta-chips" id="charMeta"></div>
+          </div>
+
+          <div class="field">
+            <label for="coneSelect">光锥（可选）</label>
+            <div class="avatar-input">
+              <img id="coneAvatar" class="avatar small empty" alt="">
+              <select id="coneSelect" class="input">
+                <option value="">不使用光锥</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field-grid-2">
+            <div class="field">
+              <label for="levelInput">角色目标等级</label>
+              <input id="levelInput" class="input num" type="number" min="1" max="80" value="80">
+            </div>
+            <div class="field">
+              <label for="coneLevelInput">光锥目标等级</label>
+              <input id="coneLevelInput" class="input num" type="number" min="1" max="80" value="80">
+            </div>
+          </div>
+
+          <div class="field-grid-2">
+            <div class="field">
+              <label for="relicTimesInput">遗器次数 / 套</label>
+              <input id="relicTimesInput" class="input num" type="number" min="0" max="999" step="5" value="0">
+            </div>
+            <div class="field switches-inline">
+              <label class="toggle">
+                <input id="tracesToggle" type="checkbox" checked>
+                <span>行迹按满级算</span>
+              </label>
+              <label class="toggle" title="按 <dataRoot>/user/inventory.json 扣减背包已有材料">
+                <input id="useInvToggle" type="checkbox">
+                <span>扣减背包库存</span>
+              </label>
+            </div>
+          </div>
+
+          <button type="button" class="btn-primary btn-block" id="btnBuildPlan">生成刷取计划</button>
+          <p class="hint" id="planHint">按每次挑战固定消耗估算开拓力；遗器无毕业终点，需手动填次数。</p>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>小助手选项</h2>
+            <button type="button" class="btn-secondary btn-compact" id="btnSaveM7aSettings">仅保存选项</button>
+          </div>
+
+          <div class="opt-switches">
+            <label class="toggle">
+              <input id="setPlanKeep" type="checkbox">
+              <span>执行后保留整份计划 <small>关：自动递减并移除已完成项</small></span>
+            </label>
+            <label class="toggle">
+              <input id="setContinue" type="checkbox">
+              <span>完成后继续刷默认副本 <small>用剩余开拓力接着清</small></span>
+            </label>
+            <label class="toggle">
+              <input id="setTp" type="checkbox">
+              <span>进副本前传送到附近 <small>减少跑图耗时</small></span>
+            </label>
+          </div>
+
+          <div class="field">
+            <label for="setCalyxPref">拟造花萼（金）偏好地区</label>
+            <select id="setCalyxPref" class="input">
+              <option value="Jarilo-VI">雅利洛-VI</option>
+              <option value="XianzhouLuofu">仙舟「罗浮」</option>
+              <option value="Penacony">匹诺康尼</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label>每类连续挑战次数（1–99）</label>
+            <div class="counts-grid" id="countsGrid"></div>
+          </div>
+        </section>
+      </aside>
+
+      <!-- 右侧：秘境清单 + 汇总与执行 -->
+      <section class="card plan-col">
+        <div class="card-head">
+          <div class="plan-title-wrap">
+            <h2>秘境执行清单</h2>
+            <span class="muted" id="planSubtitle"></span>
+          </div>
+          <div class="toolbar">
+            <button type="button" class="btn-secondary btn-compact" id="btnPickAll">全选</button>
+            <button type="button" class="btn-secondary btn-compact" id="btnPickNone">全不选</button>
+            <button type="button" class="btn-secondary btn-compact" id="btnClearRelic">清除遗器</button>
+            <button type="button" class="btn-secondary btn-compact" id="btnSaveShared" title="保存当前勾选清单到 user/farm_plan.json">存为共享计划</button>
+            <button type="button" class="btn-secondary btn-compact" id="btnToggleYaml">YAML</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="plan-table">
+            <thead>
+              <tr>
+                <th class="col-pick"></th>
+                <th class="col-type">类型</th>
+                <th class="col-name">副本</th>
+                <th class="col-times">次数</th>
+                <th class="col-stamina">体力</th>
+                <th class="col-mats">材料</th>
+                <th class="col-note">备注</th>
+              </tr>
+            </thead>
+            <tbody id="planBody">
+              <tr class="empty-row">
+                <td colspan="7">在左侧选择角色后点击「生成刷取计划」，或直接导入 <code>StarRailCalc</code> 共享计划。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="skipped-box" id="skippedBox" hidden></div>
+        <pre class="yaml-box mono" id="yamlBox" hidden></pre>
+
+        <div class="summary-bar">
+          <div class="summary-stats">
+            <strong class="num" id="totalStamina">合计 0 开拓力</strong>
+            <span class="muted num" id="totalMeta">≈ 0.0 天 · 已选 0 个副本</span>
+          </div>
+          <div class="summary-actions">
+            <button type="button" class="btn-secondary" id="btnRefreshStatus">刷新状态</button>
+            <button type="button" class="btn-danger" id="btnStopTask" disabled>停止任务</button>
+            <button type="button" class="btn-primary" id="btnStartTask" disabled>写配置并启动</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- 设置弹窗：小助手目录 + 生态共享目录 <dataRoot> -->
+  <div class="modal-backdrop" id="settingsModal" hidden role="dialog" aria-modal="true" aria-label="环境与小助手设置">
+    <div class="modal-card">
+      <div class="card-head">
+        <h2>环境与小助手设置</h2>
+        <button type="button" class="btn-secondary btn-compact" id="btnCloseSettings">关闭</button>
+      </div>
+
+      <div class="modal-section">
+        <h3>三月七小助手目录（<code>m7a.exe</code> 所在目录）</h3>
+        <div class="path-row">
+          <input type="text" id="m7aDirInput" class="input mono" placeholder="例如 D:\March7thAssistant">
+          <button type="button" class="btn-secondary" id="btnPickM7a">浏览…</button>
+          <button type="button" class="btn-primary" id="btnSaveM7a">保存</button>
+        </div>
+        <div class="cand-head">
+          <span class="muted">自动探测候选</span>
+          <button type="button" class="btn-secondary btn-compact" id="btnRedetect">重新扫描</button>
+        </div>
+        <div class="cand-list" id="m7aCandList"></div>
+      </div>
+
+      <div class="modal-section">
+        <h3>StarRailHub 共享总目录（<code>&lt;dataRoot&gt;</code>）</h3>
+        <div class="path-row">
+          <input type="text" id="hubRootInput" class="input mono" placeholder="例如 D:\StarRailHubData">
+          <button type="button" class="btn-secondary" id="btnPickHubRoot">浏览…</button>
+          <button type="button" class="btn-primary" id="btnSaveHubRoot">切换目录</button>
+        </div>
+        <div class="pack-grid" id="corePackGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

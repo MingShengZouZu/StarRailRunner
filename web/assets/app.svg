@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#171e32"/>
+      <stop offset="100%" stop-color="#090d18"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#f6e0a2"/>
+      <stop offset="100%" stop-color="#d7ae5a"/>
+    </linearGradient>
+    <linearGradient id="orbit" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6ea8fe" stop-opacity="0.95"/>
+      <stop offset="55%" stop-color="#e4c378" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#6ea8fe" stop-opacity="0.45"/>
+    </linearGradient>
+  </defs>
+  <!-- 全家桶统一深空黑曜石圆角底板（~22% 圆角）+ 香槟金描边 (§8.5) -->
+  <rect x="10" y="10" width="236" height="236" rx="56" fill="url(#bg)" stroke="#e4c378" stroke-width="7"/>
+  <rect x="22" y="22" width="212" height="212" rx="46" fill="none" stroke="rgba(228,195,120,0.26)" stroke-width="2"/>
+  <!-- 自动化循环星轨环 -->
+  <circle cx="128" cy="128" r="76" fill="none" stroke="url(#orbit)" stroke-width="7" stroke-dasharray="196 42" stroke-linecap="round" transform="rotate(-35 128 128)"/>
+  <!-- 执行器主徽记：香槟金流线播放箭头 -->
+  <path d="M100 80 L176 128 L100 176 Q92 180 92 170 L92 86 Q92 76 100 80 Z" fill="url(#gold)"/>
+  <path d="M108 100 L152 128 L108 156 Z" fill="#fff6da" opacity="0.55"/>
+  <!-- 科技蓝轨道节点与星穹四角星高光 -->
+  <circle cx="192" cy="86" r="10" fill="#6ea8fe"/>
+  <polygon points="72,62 76,74 88,78 76,82 72,94 68,82 56,78 68,74" fill="#f6e0a2"/>
+</svg>
