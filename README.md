@@ -1,60 +1,87 @@
-# <img src="web/assets/app.svg" width="36" height="36" align="absmiddle" alt="StarRailRunner" /> StarRailRunner
+<div align="center">
 
-[![Latest Release](https://img.shields.io/github/v/release/MingShengZouZu/StarRailRunner?label=Latest%20Release&color=e4c378&style=flat-square)](https://github.com/MingShengZouZu/StarRailRunner/releases)
-[![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-6ea8fe?style=flat-square)](#快速开始)
-[![License](https://img.shields.io/badge/License-MIT-34d399?style=flat-square)](LICENSE)
+<img src="web/assets/app.svg" alt="StarRailRunner" width="84" height="84" />
 
-**【StarRailHub 生态】崩坏：星穹铁道自动化刷本执行器前端 —— 共享 `StarRailCore` 底库与 `StarRailCalc` 刷取计划，安全配置并调度三月七小助手（`m7a.exe`）自动清体力（零内置游戏数据、支持独立运行与 `StarRailToolbox` 多标签内嵌）。**
+# ✦ StarRailRunner
+
+**【StarRailHub 生态】崩坏：星穹铁道自动化刷本执行器前端**
+
+零内置游戏数据 · 共享 StarRailCore 底库与 StarRailCalc 计划 · 安全原子配置三月七小助手 · 支持 Toolbox 多标签内嵌
+
+[![Release](https://img.shields.io/github/v/release/MingShengZouZu/StarRailRunner?label=Release&color=e4c378&style=flat-square)](https://github.com/MingShengZouZu/StarRailRunner/releases)
+[![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-6ea8fe?style=flat-square)](#4-快速开始普通用户)
+[![License](https://img.shields.io/badge/License-MIT-8f9bb2?style=flat-square)](LICENSE)
+
+[界面预览](#1-界面预览) · [生态全家桶](#2-starrailhub-生态全家桶导航) · [核心功能与边界](#3-核心功能与解耦边界) · [快速开始](#4-快速开始普通用户) · [开发与打包](#5-目录结构与开发测试打包)
+
+</div>
 
 ---
 
-## 视觉预览
+## 1. 界面预览
 
 ![StarRailRunner 主界面：星穹黑金无边框桌面端](docs/screenshots/main.png)
 
-> 遵循 **StarRailHub Design System v1（星穹黑金智库）** 与 [CONTRACT.md v2.3.1](https://github.com/MingShengZouZu/StarRailCore/blob/main/docs/CONTRACT.md)，采用无边框深空黑金暗色界面与等宽数字排版，支持独立无边框窗口与 `StarRailToolbox` 多标签页无感内嵌。
+> 遵循 **StarRailHub Design System v1（星穹黑金智库）** 与 [CONTRACT.md v2.3.2](https://github.com/MingShengZouZu/StarRailCore/blob/main/docs/CONTRACT.md)，采用深空黑金暗色无边框桌面端与等宽数字排版，支持独立运行与 `StarRailToolbox` 多标签页无感内嵌。
 
 ---
 
-## StarRailHub 生态全家桶导航
+## 2. StarRailHub 生态全家桶导航
 
-`StarRailHub` 全生态采用单向解耦与 `<dataRoot>` 共享目录机制，所有桌面模块均平等独立、可按需安装，跨模块契约以唯一规范源 [docs/CONTRACT.md](https://github.com/MingShengZouZu/StarRailCore/blob/main/docs/CONTRACT.md) 为准：
+```mermaid
+flowchart TB
+    Core["StarRailCore<br/>0 号纯数据底库与三层分包"]
+    DataRoot[("<dataRoot><br/>data/ + user/inventory.json + user/farm_plan.json")]
+    TB["StarRailToolbox :8730<br/>可选模块管家 / 多标签内嵌工作台"]
+    MD["StarRailMagicData :8731<br/>纯视觉图鉴观察前端"]
+    Calc["StarRailCalc :8732<br/>养成计算与刷取规划"]
+    OCR["StarRailOCR :8733<br/>零点击背包与开拓力 OCR"]
+    Runner["StarRailRunner :8734<br/>自动化刷本执行器（当前仓库）"]
 
-| 模块 | 职责定位 | 类型 | 默认本地端口 |
-|---|---|---|---|
-| [StarRailCore](https://github.com/MingShengZouZu/StarRailCore) | 0 号纯数据与三层素材底库 / 生态契约总源 | `data-pack` | 无（`0`） |
-| [StarRailToolbox](https://github.com/MingShengZouZu/StarRailToolbox) | 可选模块管家、多源测速下载器与多标签内嵌工作台 | `standalone-app` | `127.0.0.1:8730` |
-| [StarRailMagicData](https://github.com/MingShengZouZu/StarRailMagicData) | 纯视觉图鉴与数据观察前端（零内置数据/零计算） | `standalone-app` | `127.0.0.1:8731` |
-| [StarRailCalc](https://github.com/MingShengZouZu/StarRailCalc) | 独立养成计算与刷取规划工作台 | `standalone-app` | `127.0.0.1:8732` |
-| [StarRailOCR](https://github.com/MingShengZouZu/StarRailOCR) | 零点击背包材料与开拓力/燃料 OCR 识别工具 | `standalone-app` | `127.0.0.1:8733` |
-| **[StarRailRunner](https://github.com/MingShengZouZu/StarRailRunner)** | **自动化刷本执行器前端（驱动三月七小助手刷本）（本仓库）** | **`standalone-app`** | **`127.0.0.1:8734`** |
+    Core -->|按需分包同步| DataRoot
+    TB -.->|管理 / 内嵌宿主| MD & Calc & OCR & Runner
+    DataRoot --> MD & Calc & OCR & Runner
+    Calc -->|farm_plan.json| DataRoot
+    OCR -->|inventory.json| DataRoot
+```
+
+| 生态模块 | 仓库 | 职责定位 | 默认端口 |
+| :--- | :--- | :--- | :--- |
+| `StarRailCore` | [MingShengZouZu/StarRailCore](https://github.com/MingShengZouZu/StarRailCore) | 0 号纯数据底库与三层按需分包、全生态契约总源 | 无 |
+| `StarRailToolbox` | [MingShengZouZu/StarRailToolbox](https://github.com/MingShengZouZu/StarRailToolbox) | 可选模块管家、多源下载器与多标签内嵌工作台 | `127.0.0.1:8730` |
+| `StarRailMagicData` | [MingShengZouZu/StarRailMagicData](https://github.com/MingShengZouZu/StarRailMagicData) | 纯视觉图鉴观察前端（角色 / 光锥 / 遗器 / 行迹图） | `127.0.0.1:8731` |
+| `StarRailCalc` | [MingShengZouZu/StarRailCalc](https://github.com/MingShengZouZu/StarRailCalc) | 独立养成材料计算与刷取规划工作台 | `127.0.0.1:8732` |
+| `StarRailOCR` | [MingShengZouZu/StarRailOCR](https://github.com/MingShengZouZu/StarRailOCR) | 零点击背包材料与开拓力 OCR 识别工具 | `127.0.0.1:8733` |
+| **`StarRailRunner`** | **[MingShengZouZu/StarRailRunner](https://github.com/MingShengZouZu/StarRailRunner)** | **自动化刷本执行器前端（驱动三月七小助手刷本）（当前仓库）** | **`127.0.0.1:8734`** |
+
+> 全生态架构、共享目录协议、内嵌宿主规范与统一视觉语言均以唯一规范源 [StarRailCore/docs/CONTRACT.md](https://github.com/MingShengZouZu/StarRailCore/blob/main/docs/CONTRACT.md) 为准。
 
 ---
 
-## 核心功能与边界
+## 3. 核心功能与解耦边界
 
-- **零内置游戏数据**：直接消费 `<dataRoot>/data/` 中的 `StarRailCore` 底库（`core-meta` + `icons-common`），缺底库时提供引导页与目录切换，不白屏、不崩溃。
+- **零内置游戏数据**：直接消费 `<dataRoot>/data/` 中的 `StarRailCore` 底库（`core-meta` + `icons-common`），缺底库时展示引导页与目录切换，不白屏、不崩溃。
 - **跨模块无缝联动**：可直接导入 `<dataRoot>/user/farm_plan.json`（由 `StarRailCalc` 产出），并可选按 `<dataRoot>/user/inventory.json` 扣减背包已有材料、展示当前开拓力（上限 `300`）。
-- **安全可恢复的小助手配置写入**：自动探测三月七小助手目录；写 `config.yaml` 前强制检查小助手忙碌/GUI 占用态，保留原文件注释，先备份、校验再经同目录临时文件原子替换；若启动后立即异常退出则自动原子恢复旧配置。
+- **安全可恢复的小助手配置写入**：自动探测三月七小助手目录（完整兼容中文路径）；写 `config.yaml` 前强制检查小助手忙碌/GUI 占用态，保留原文件注释，先备份、校验再经同目录临时文件原子替换；若启动后立即异常退出则自动原子恢复旧配置。
 - **管理员权限安全基线**：仅绑定 `127.0.0.1:8734`，高危写/执行接口强制校验本机 `Host`、`Origin`（放行自身与 `StarRailToolbox` `:8730`）、`Content-Type: application/json` 与同源随机会话令牌。
-- **双模式运行**：支持独立无边框 `pywebview` 窗口运行，也支持 `--no-gui` + `?embedded=1` 嵌入 `StarRailToolbox` 多标签工作台（内嵌态不依赖 `window.pywebview`）。
+- **双模式运行与清晰边界**：专注刷本编排与外部小助手调度，不内置游戏素材、不做图鉴展示或 OCR 识别；支持独立无边框 `pywebview` 窗口与 `--no-gui` + `?embedded=1` 内嵌模式（内嵌态不依赖 `window.pywebview`）。
 
 ---
 
-## 快速开始
+## 4. 快速开始（普通用户）
 
-### 方式一：通过 `StarRailToolbox` 一键安装（推荐）
+### 方式 A：通过 StarRailToolbox 一键安装（推荐）
 1. 打开 **StarRailToolbox**，在「模块商店」中找到 **StarRailRunner（刷本执行器）** 点击安装。
 2. Toolbox 会自动同步所需的 `StarRailCore` 底库分包（`core-meta`、`icons-common`），安装完成后即可在内嵌标签页或独立窗口中直接启动。
 
-### 方式二：独立下载绿色发行包
+### 方式 B：独立绿色版运行
 1. 前往 [Releases](https://github.com/MingShengZouZu/StarRailRunner/releases) 下载 `StarRailRunner-<版本号>-release.zip`（首次使用请下载完整包而非 `app-patch.zip`）。
 2. 解压至任意非系统盘目录，双击 `StarRailRunner.exe` 启动。
 3. 若本机尚未配置 `<dataRoot>`，在引导页指定共享总目录（如 `D:\StarRailHubData`）即可自动写入 `%LOCALAPPDATA%\StarRailHub\bootstrap.json` 与全生态共享。
 
 ---
 
-## 开发、测试与打包
+## 5. 目录结构与开发、测试、打包
 
 ```text
 StarRailRunner/
@@ -88,8 +115,8 @@ python scripts/build.py
 
 ---
 
-## 免责声明与开源协议
+## 6. 免责声明与开源协议
 
 - 本项目所展示的游戏名称、角色、光锥、材料及图标版权均归 **米哈游（HoYoverse）** 所有，本项目仅作为非商业开源工具与自动化前端调度器使用。
 - 自动化执行能力基于第三方开源项目 [March7thAssistant（三月七小助手）](https://github.com/moesnow/March7thAssistant)，请遵守相关使用条款。
-- 本项目代码基于 [MIT License](LICENSE) 开源，生态架构遵循 [StarRailCore CONTRACT.md v2.3.1](https://github.com/MingShengZouZu/StarRailCore/blob/main/docs/CONTRACT.md)。
+- 本项目代码基于 [MIT License](LICENSE) 开源，生态架构遵循 [StarRailCore CONTRACT.md v2.3.2](https://github.com/MingShengZouZu/StarRailCore/blob/main/docs/CONTRACT.md)。
