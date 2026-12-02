@@ -57,12 +57,14 @@ def create_server(
     guard: security.SessionGuard | None = None,
     dir_picker: Callable[[str, str], str] | None = None,
     sync_mgr: bootstrap_sync.CoreSyncManager | None = None,
+    update_mgr: bootstrap_sync.AppUpdateManager | None = None,
 ) -> tuple[ThreadingHTTPServer, security.SessionGuard]:
     """创建仅监听 127.0.0.1 的 HTTP 服务实例（便于测试注入依赖）。"""
     web_root = (web_dir or (hub.app_root() / "web")).resolve()
     store = data_store or data.store
     session_guard = guard or security.SessionGuard(port=port)
     core_sync = sync_mgr or bootstrap_sync.sync_manager
+    app_upd = update_mgr or bootstrap_sync.app_updater
     bound_port_box = [port]
 
     class RunnerHandler(BaseHTTPRequestHandler):
@@ -188,6 +190,10 @@ def create_server(
                 self._send_json(200, bootstrap_sync.check_app_update())
                 return
 
+            if path == "/api/hub/update/progress":
+                self._send_json(200, app_upd.snapshot())
+                return
+
             if path == "/api/options":
                 self._handle_options()
                 return
@@ -264,6 +270,9 @@ def create_server(
                 "/api/hub/pick-dir",
                 "/api/hub/sync",
                 "/api/hub/sync/cancel",
+                "/api/hub/update/apply",
+                "/api/hub/update/cancel",
+                "/api/hub/open-url",
                 "/api/inventory",
                 "/api/farm-plan",
                 "/api/m7a/dir",
@@ -293,6 +302,22 @@ def create_server(
                 elif path == "/api/hub/sync/cancel":
                     snap = core_sync.cancel()
                     self._send_json(200, {"ok": True, **snap})
+                elif path == "/api/hub/update/apply":
+                    if embedded:
+                        self._send_json(409, {"ok": False, "error": "当前由 StarRailToolbox 托管，请在 Toolbox 中统一更新"})
+                        return
+                    patch_url = str(body.get("patchUrl") or "").strip()
+                    sha_url = str(body.get("patchSha256Url") or "").strip()
+                    rotate = _strict_bool(body.get("rotateMirror"), "rotateMirror", False)
+                    snap = app_upd.start(patch_url=patch_url, patch_sha256_url=sha_url, rotate_mirror=rotate)
+                    self._send_json(200, {"ok": True, **snap})
+                elif path == "/api/hub/update/cancel":
+                    snap = app_upd.cancel()
+                    self._send_json(200, {"ok": True, **snap})
+                elif path == "/api/hub/open-url":
+                    raw_url = str(body.get("url") or "").strip()
+                    opened = bootstrap_sync.open_safe_release_url(raw_url)
+                    self._send_json(200, {"ok": True, "opened": opened})
                 elif path == "/api/inventory":
                     saved = hub.write_inventory(body, source=APP_ID)
                     self._send_json(200, {"ok": True, "inventory": saved})

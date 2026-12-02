@@ -622,23 +622,140 @@
     }
   };
 
+  let latestUpdateInfo = null;
+  let updatePollTimer = null;
+
+  function renderUpdateProgress(p) {
+    const box = $('#updateProgressBox');
+    const fill = $('#updProgressFill');
+    const errEl = $('#updError');
+    box.hidden = false;
+    $('#updStageLabel').textContent = p.stageLabel || p.stage || '准备更新...';
+    const pct = Number(p.percent) || 0;
+    const unknownTotal = (p.stage === 'connecting' || p.stage === 'verifying' || p.stage === 'extracting' || (p.stage === 'downloading' && !(p.totalBytes > 0)));
+    fill.classList.toggle('indeterminate', unknownTotal && !p.done);
+    fill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+    $('#updPercent').textContent = unknownTotal && !p.done ? '…' : `${pct.toFixed(1)}%`;
+    $('#updBytes').textContent = p.totalBytes > 0
+      ? `${fmtBytes(p.downloadedBytes)} / ${fmtBytes(p.totalBytes)}`
+      : (p.downloadedBytes > 0 ? `${fmtBytes(p.downloadedBytes)} / 未知` : '—');
+    $('#updSpeed').textContent = p.speedBps > 0 ? `${fmtBytes(p.speedBps)}/s` : '—';
+    $('#updMirror').textContent = `镜像：${p.mirror || '自动测速'}`;
+
+    const running = !p.done;
+    $('#btnApplyUpdate').disabled = running;
+    $('#btnCancelUpdate').hidden = !running;
+    $('#btnRetryUpdate').hidden = !(p.stage === 'error');
+    if (p.error) {
+      errEl.hidden = false;
+      errEl.textContent = `更新失败：${p.error}`;
+    } else {
+      errEl.hidden = true;
+      errEl.textContent = '';
+    }
+  }
+
+  async function pollUpdateProgress() {
+    try {
+      const p = await apiGet('/api/hub/update/progress');
+      renderUpdateProgress(p);
+      if (p.done) {
+        clearInterval(updatePollTimer);
+        updatePollTimer = null;
+        if (p.stage === 'done') {
+          showToast(p.restarting ? '增量更新完成，正在重启应用...' : '增量更新完成');
+        }
+      }
+    } catch (_err) {
+      // 重启瞬间连接断开属于正常现象
+      clearInterval(updatePollTimer);
+      updatePollTimer = null;
+    }
+  }
+
+  async function startAppPatchUpdate(rotateMirror) {
+    if (!latestUpdateInfo || !latestUpdateInfo.patchUrl) {
+      await openReleaseViaBackend();
+      return;
+    }
+    try {
+      const p = await apiPost('/api/hub/update/apply', {
+        patchUrl: latestUpdateInfo.patchUrl,
+        patchSha256Url: latestUpdateInfo.patchSha256Url || '',
+        rotateMirror: !!rotateMirror,
+      });
+      renderUpdateProgress(p);
+      if (updatePollTimer) clearInterval(updatePollTimer);
+      updatePollTimer = setInterval(pollUpdateProgress, 250);
+    } catch (err) {
+      showToast(`启动更新失败：${err.message}`);
+    }
+  }
+
+  async function openReleaseViaBackend() {
+    const url = (latestUpdateInfo && latestUpdateInfo.releaseUrl) || 'https://github.com/MingShengZouZu/StarRailRunner/releases';
+    try {
+      await apiPost('/api/hub/open-url', { url });
+      showToast('已在系统浏览器打开 Release 页面');
+    } catch (err) {
+      showToast(`打开 Release 页面失败：${err.message}`);
+    }
+  }
+
+  function handleUpdatePillClick() {
+    const embedded = document.documentElement.classList.contains('sr-embedded');
+    if (embedded) {
+      showToast('当前由 StarRailToolbox 托管，请在 Toolbox 中统一更新');
+      return;
+    }
+    if (!latestUpdateInfo) return;
+    $('#updVerInfo').innerHTML = `当前版本 <code>v${esc(latestUpdateInfo.currentVersion)}</code> → 最新版本 <code>v${esc(latestUpdateInfo.latestVersion)}</code>`;
+    const hasPatch = Boolean(latestUpdateInfo.patchUrl);
+    $('#btnApplyUpdate').hidden = !hasPatch;
+    $('#btnOpenRelease').className = hasPatch ? 'btn-secondary' : 'btn-primary';
+    $('#updDesc').textContent = hasPatch
+      ? '将自动下载轻量增量补丁包（app-patch.zip），完成 SHA256 校验后原子覆盖并自动重启（失败自动回滚）。'
+      : '此版本未提供轻量增量补丁包（涉及运行时大改），请点击下方按钮在系统浏览器下载最新完整绿色包。';
+    $('#updateProgressBox').hidden = true;
+    $('#btnCancelUpdate').hidden = true;
+    $('#btnRetryUpdate').hidden = true;
+    $('#btnApplyUpdate').disabled = false;
+    $('#updateModal').hidden = false;
+  }
+
+  $('#topUpdatePill').onclick = handleUpdatePillClick;
+  $('#embUpdatePill').onclick = handleUpdatePillClick;
+  $('#btnCloseUpdate').onclick = () => { $('#updateModal').hidden = true; };
+  $('#updateModal').onclick = (e) => { if (e.target === $('#updateModal')) $('#updateModal').hidden = true; };
+  $('#btnApplyUpdate').onclick = () => startAppPatchUpdate(false);
+  $('#btnRetryUpdate').onclick = () => startAppPatchUpdate(true);
+  $('#btnOpenRelease').onclick = openReleaseViaBackend;
+  $('#btnCancelUpdate').onclick = async () => {
+    try {
+      const p = await apiPost('/api/hub/update/cancel', {});
+      renderUpdateProgress(p);
+    } catch (err) {
+      showToast(`取消更新失败：${err.message}`);
+    }
+  };
+
   function checkAppUpdateAsync() {
     const embedded = document.documentElement.classList.contains('sr-embedded');
     apiGet('/api/hub/check-update').then((res) => {
       if (!res || !res.ok || !res.hasUpdate) return;
-      const pill = $('#topUpdatePill');
-      if (!pill) return;
-      pill.hidden = false;
+      latestUpdateInfo = res;
       if (embedded) {
-        $('#topUpdateText').textContent = `v${res.latestVersion} · 由 StarRailToolbox 统一更新`;
-        pill.removeAttribute('href');
-        pill.onclick = (e) => {
-          e.preventDefault();
-          showToast('当前为 Toolbox 内嵌模式，请由 StarRailToolbox 统一更新');
-        };
+        const embPill = $('#embUpdatePill');
+        if (embPill) {
+          embPill.hidden = false;
+          $('#embUpdateText').textContent = `v${res.latestVersion} · Toolbox 统一更新`;
+        }
       } else {
-        $('#topUpdateText').textContent = `发现新版 v${res.latestVersion}`;
-        pill.href = res.releaseUrl || 'https://github.com/MingShengZouZu/StarRailRunner/releases';
+        const pill = $('#topUpdatePill');
+        if (pill) {
+          pill.hidden = false;
+          $('#topUpdateText').textContent = `发现新版 v${res.latestVersion}`;
+        }
       }
     }).catch(() => {});
   }

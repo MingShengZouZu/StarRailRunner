@@ -106,3 +106,94 @@ def test_sync_progress_contract_and_incremental_manifest_merge(tmp_path: Path):
     assert merged["packs"]["art-hd"]["sha256"] == "existing_art_sha"
     assert merged["packs"]["core-meta"]["sha256"] == "new_core_sha"
     assert "icons-common" not in merged["packs"]
+
+
+def test_semver_comparison_no_false_positive():
+    assert bootstrap_sync.is_newer_version("v0.2.0", "0.2.0") is False
+    assert bootstrap_sync.is_newer_version("0.2.0", "v0.2.0") is False
+    assert bootstrap_sync.is_newer_version("v0.2", "0.2.0") is False
+    assert bootstrap_sync.is_newer_version("v0.2.0-beta.1", "0.2.0") is False
+    assert bootstrap_sync.is_newer_version("v0.2.1", "0.2.0") is True
+    assert bootstrap_sync.is_newer_version("v0.10.0", "0.2.9") is True
+    assert bootstrap_sync.is_newer_version("v0.1.9", "0.2.0") is False
+
+
+def test_apply_patch_atomic_verify_and_rollback(tmp_path: Path):
+    import hashlib
+    import zipfile
+
+    target = tmp_path / "app"
+    (target / "web").mkdir(parents=True)
+    (target / "web" / "index.html").write_text("old-content", encoding="utf-8")
+
+    patch_zip = tmp_path / "patch.zip"
+    with zipfile.ZipFile(patch_zip, "w") as zf:
+        zf.writestr("web/index.html", "new-content")
+        zf.writestr("_internal/should_skip.txt", "forbidden")
+
+    good_sha = hashlib.sha256(patch_zip.read_bytes()).hexdigest()
+
+    # 错误 SHA256 应拒绝且不修改原文件
+    try:
+        bootstrap_sync.apply_patch_atomic(patch_zip, target, tmp_path / "bak1", expected_sha256="0" * 64)
+        assert False, "expected SHA256 failure"
+    except RuntimeError:
+        pass
+    assert (target / "web" / "index.html").read_text(encoding="utf-8") == "old-content"
+
+    # 正确 SHA256 应原子覆盖并跳过 _internal/
+    updated = bootstrap_sync.apply_patch_atomic(patch_zip, target, tmp_path / "bak2", expected_sha256=good_sha)
+    assert "web/index.html" in updated
+    assert (target / "web" / "index.html").read_text(encoding="utf-8") == "new-content"
+    assert not (target / "_internal" / "should_skip.txt").exists()
+
+
+def test_embedded_mode_blocks_in_place_update_and_open_url_validates():
+    import urllib.error
+
+    httpd, guard = server.create_server(port=0, embedded=True)
+    port = int(httpd.server_address[1])
+    t = threading.Thread(target=httpd.serve_forever, daemon=True)
+    t.start()
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    base = f"http://127.0.0.1:{port}"
+    headers = {
+        "Host": f"127.0.0.1:{port}",
+        "Origin": f"http://127.0.0.1:{port}",
+        "Content-Type": "application/json",
+        "X-SR-Token": guard.token,
+    }
+    try:
+        # 1. 内嵌态禁止原地更新（返回 409）
+        req = urllib.request.Request(
+            f"{base}/api/hub/update/apply",
+            data=json.dumps({"patchUrl": "https://example.com/a.zip"}).encode("utf-8"),
+            headers=headers,
+            method="POST",
+        )
+        try:
+            opener.open(req, timeout=3.0)
+            assert False, "expected 409 in embedded mode"
+        except urllib.error.HTTPError as e:
+            assert e.code == 409
+
+        # 2. open-url 拒绝非本仓任意 URL（返回 400）
+        req2 = urllib.request.Request(
+            f"{base}/api/hub/open-url",
+            data=json.dumps({"url": "https://evil.example.com/phish"}).encode("utf-8"),
+            headers=headers,
+            method="POST",
+        )
+        try:
+            opener.open(req2, timeout=3.0)
+            assert False, "expected 400 for non-repo URL"
+        except urllib.error.HTTPError as e:
+            assert e.code == 400
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+
+    # 3. 确认 web/index.html 中 #topUpdatePill 已不是 target="_blank" 静态链接
+    html = Path("web/index.html").read_text(encoding="utf-8")
+    assert 'id="topUpdatePill"' in html
+    assert 'target="_blank"' not in html

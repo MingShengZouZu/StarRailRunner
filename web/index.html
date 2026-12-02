@@ -25,10 +25,10 @@
     </div>
     <div class="topbar-drag pywebview-drag-region" aria-hidden="true"></div>
     <div class="topbar-tools">
-      <a class="pill update-pill" id="topUpdatePill" hidden target="_blank" rel="noopener" title="发现新版本">
+      <button type="button" class="pill update-pill" id="topUpdatePill" hidden title="发现新版本">
         <span class="dot dot-gold"></span>
         <span id="topUpdateText">有新版本</span>
-      </a>
+      </button>
       <span class="pill stamina-pill" id="topStaminaPill" hidden title="来自共享 user/inventory.json"></span>
       <span class="pill status-pill" id="topStatusPill" title="三月七小助手状态">
         <span class="dot" id="topStatusDot"></span>
@@ -54,6 +54,10 @@
         <span class="pill stamina-pill" id="embStaminaPill" hidden></span>
       </div>
       <div class="embedded-right">
+        <button type="button" class="pill update-pill" id="embUpdatePill" hidden title="发现新版本">
+          <span class="dot dot-gold"></span>
+          <span id="embUpdateText">有新版本</span>
+        </button>
         <button type="button" class="btn-secondary btn-compact" id="btnEmbSettings">环境与小助手设置</button>
       </div>
     </div>
@@ -299,6 +303,43 @@
           <button type="button" class="btn-primary" id="btnSaveHubRoot">切换目录</button>
         </div>
         <div class="pack-grid" id="corePackGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- §5.4 轻量本体更新确认与可视化进度浮层（仅独立窗口态使用） -->
+  <div class="modal-backdrop" id="updateModal" hidden role="dialog" aria-modal="true" aria-label="发现新版本">
+    <div class="modal-card">
+      <div class="card-head">
+        <h2>发现新版本</h2>
+        <button type="button" class="btn-secondary btn-compact" id="btnCloseUpdate">关闭</button>
+      </div>
+
+      <div class="modal-section">
+        <p class="guide-desc" id="updVerInfo"></p>
+        <p class="hint" id="updDesc"></p>
+        <div class="guide-actions" style="margin-top: 12px;">
+          <button type="button" class="btn-primary" id="btnApplyUpdate">立即增量更新并重启</button>
+          <button type="button" class="btn-secondary" id="btnCancelUpdate" hidden>取消</button>
+          <button type="button" class="btn-secondary" id="btnRetryUpdate" hidden>切换镜像重试</button>
+          <button type="button" class="btn-secondary" id="btnOpenRelease">在浏览器打开 Release 页</button>
+        </div>
+
+        <div class="sync-progress" id="updateProgressBox" hidden>
+          <div class="sync-progress-head">
+            <span class="sync-stage" id="updStageLabel">正在连接镜像源...</span>
+            <span class="sync-percent num" id="updPercent">0.0%</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="updProgressFill"></div>
+          </div>
+          <div class="sync-progress-meta num">
+            <span id="updBytes">0 B / —</span>
+            <span id="updSpeed">—</span>
+            <span id="updMirror">镜像：—</span>
+          </div>
+          <p class="sync-error" id="updError" hidden></p>
+        </div>
       </div>
     </div>
   </div>

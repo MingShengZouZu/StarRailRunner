@@ -1,7 +1,7 @@
 {
   "id": "runner",
   "name": "StarRailRunner（刷本执行器）",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "StarRailHub 生态独立自动化执行器前端：共享 StarRailCore 底库与 StarRailCalc 刷取计划，安全配置并调度三月七小助手自动清体力。",
   "repo": "MingShengZouZu/StarRailRunner",
   "type": "standalone-app",
