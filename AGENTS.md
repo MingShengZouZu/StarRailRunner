@@ -1,0 +1,27 @@
+# StarRailRunner 仓库开发铁律（AGENTS.md）
+
+- **唯一权威规范**：`MingShengZouZu/StarRailCore/docs/CONTRACT.md`（本地兄弟路径 `../StarRailCore/docs/CONTRACT.md`，当前对齐 `v2.3.1`）。凡涉及跨模块目录/文件格式、端口、`module.json`/`registry.json`、内嵌协议、视觉 Token、README 主页或发版流程，**必须先按需查阅该文档**；严禁在下游仓库单边分叉修改契约。
+- **命名与端口红线**：全生态统一无连字符 PascalCase，端口固定为：
+  - `StarRailCore`（纯数据底库，无端口）
+  - `StarRailToolbox`（`:8730`）
+  - `StarRailMagicData`（`:8731`）
+  - `StarRailCalc`（`:8732`）
+  - `StarRailOCR`（`:8733`）
+  - **`StarRailRunner`（`:8734`，本仓库）**
+  - 禁止在新代码、新配置与新文档中使用已淘汰旧名 `StarRailData` 及废止字段 `dataPacks`（统一用 `requires` / `optional`）。
+- **根目录与模块布局约束**：
+  - 根目录仅保留主执行程序（`StarRailRunner.exe` 及必需同级运行时 `StarRailRunner.exe.config`、`_internal/`）与仓库必要元数据/文档（`module.json`、`README.md`、`AGENTS.md`、`LICENSE`、`.gitignore`、`pyproject.toml`）。
+  - 其余启动脚本、打包脚本与依赖清单统一收纳至 `scripts/`，业务源码在 `starrail_runner/`，前端资源在 `web/`，测试在 `tests/`。
+- **共享目录与数据安全**：
+  - 绝不硬编码 `<dataRoot>` 路径或开发者个人路径，一律通过 `STARRAIL_DATA_DIR` → `STARRAIL_HUB_HOME` → `%LOCALAPPDATA%\StarRailHub\bootstrap.json` 解析；零内置游戏数据。
+  - 写 `<dataRoot>/user/inventory.json` 必须做**前向无损合并**（保留未知顶层键及 `stamina` 扩展字段，`powerMax: 300`），禁止整块白名单覆盖；跨模块刷取计划读写对齐 `user/farm_plan.json`（`starrail-farm-plan-v1`）。
+  - `--uac-admin` 模式下的本地写/执行 POST 接口必须绑定 `127.0.0.1`、校验本机 `Host`/`Origin`（放行自身与 `127.0.0.1:8730`）、强制 `Content-Type: application/json` 并校验同源会话令牌。
+  - 写三月七小助手 `config.yaml` 必须先检查忙碌/GUI 占用态、保留注释、备份+校验+同目录原子替换，并在启动失败时自动恢复。
+  - Windows 路径交互与子进程输出必须正确处理中文路径（PowerShell 调用采用 UTF-16LE `-EncodedCommand` + UTF-8 stdout，严禁 GBK/UTF-8 混用乱码）。
+  - 被 Toolbox 以 `--no-gui` + iframe 内嵌运行时，**不得强依赖 `window.pywebview`**。
+- **界面大改与发版同步硬约束**：
+  - 凡 UI 布局、视觉风格或核心交互发生大改，**发版前必须同步重截 `docs/screenshots/`（推荐 `.webp`/`.png`、单图 ≤ 500 KB、隐藏 UID 与真实路径）并更新 `README.md` 对应描述**。
+  - `README.md` 遵循 `CONTRACT.md` §9 统一风格：左对齐 7 段结构、Badges 统一 `style=flat-square` 星轨配色、4 列标准生态互联表（含 `CONTRACT.md` 外链）。
+- **零隐私泄露与发版体检**：
+  - 严禁在代码、README、截图或 Release 中暴露本机用户名、个人目录、游戏 UID 或私网代理。
+  - 提交与发版前必须通过 `pytest -q` 与 `python ../StarRailCore/scripts/check_repo_contract.py . --strict`。
